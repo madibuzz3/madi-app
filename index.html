@@ -43,18 +43,6 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 
-  <!-- Firebase Cloud Sync SDK -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-    window.FirebaseModules = {
-      initializeApp, getAuth, signInAnonymously, signInWithCustomToken,
-      getFirestore, doc, setDoc, onSnapshot
-    };
-  </script>
-
   <style>
     [v-cloak] { display: none; }
     ::-webkit-scrollbar {
@@ -110,7 +98,7 @@
             </div>
           </div>
 
-          <!-- Navigasi Desktop (Satu Perkataan Sahaja) -->
+          <!-- Navigasi Desktop -->
           <nav class="hidden md:flex items-center gap-1 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
             <button 
               v-for="item in navItems" 
@@ -138,7 +126,7 @@
               :title="isCloudSyncing ? 'Cloud Sync Aktif' : 'Cloud Sync Tidak Aktif'"
             >
               <i class="fa-solid fa-cloud text-sm" :class="isCloudSyncing ? 'text-emerald-500 animate-pulse' : 'text-slate-400'"></i>
-              <span>{{ isCloudSyncing ? 'Cloud Sync' : 'Offline' }}</span>
+              <span>{{ isCloudSyncing ? activeSyncKey : 'Offline' }}</span>
             </button>
 
             <!-- Butang Tukar Bahasa BM / EN -->
@@ -175,7 +163,7 @@
         </div>
       </div>
 
-      <!-- Navigasi Mudah Alih (Satu Perkataan Sahaja) -->
+      <!-- Navigasi Mudah Alih -->
       <div class="md:hidden flex border-t border-slate-200 bg-white/95 px-2 py-1 justify-around shadow-lg">
         <button 
           v-for="item in navItems" 
@@ -488,6 +476,7 @@
             <p class="text-slate-500 text-sm font-medium">{{ t('no_feed_posts') }}</p>
           </div>
         </div>
+
       </section>
 
       <!-- MODUL C: WEBSITE -->
@@ -742,7 +731,7 @@
         </div>
       </section>
 
-      <!-- MODUL F: SANDARAN & TETAPAN -->
+      <!-- MODUL F: SANDARAN, CLOUD SYNC & TETAPAN -->
       <section v-if="activeTab === 'sandaran'" class="max-w-3xl mx-auto space-y-6">
         
         <div class="bg-gradient-to-br from-indigo-600 via-indigo-500 to-violet-600 border border-indigo-400/30 rounded-3xl p-6 space-y-4 shadow-xl text-white relative overflow-hidden">
@@ -1347,7 +1336,6 @@
           );
         };
 
-        // Navigasi (Satu Perkataan Sahaja)
         const navItems = [
           { id: 'profil', langKey: 'nav_profil', shortLangKey: 'short_profil', icon: 'fa-solid fa-id-card' },
           { id: 'feed', langKey: 'nav_feed', shortLangKey: 'short_feed', icon: 'fa-solid fa-newspaper' },
@@ -1356,14 +1344,13 @@
           { id: 'calendar', langKey: 'nav_calendar', shortLangKey: 'short_calendar', icon: 'fa-solid fa-calendar' }
         ];
 
-        // Toast Notifikasi UI
         const toast = ref({ show: false, title: '', message: '', type: 'info' });
         const triggerToast = (title, message, type = 'info') => {
           toast.value = { show: true, title, message, type };
           setTimeout(() => { toast.value.show = false; }, 3500);
         };
 
-        // --- DATA DEFAULTS IKMA MADIHAH ---
+        // --- DATA DEFAULTS ---
         const defaultProfile = {
           name: 'IKMAL MADIHAH',
           title: 'Pengurus Laman Web & Pereka UI/UX',
@@ -1374,7 +1361,7 @@
           location: 'Kuala Lumpur, Malaysia'
         };
 
-        const defaultSkills = ['HTML5 / CSS3', 'Tailwind CSS', 'Vue.js 3', 'JavaScript (ES6+)', 'Pengurusan Laman Web', 'Reka Bentuk UI/UX'];
+        const defaultSkills = ['HTML5 / CSS3', 'Tailwind CSS', 'Vue.js 3', 'JavaScript (ES6+)', 'Pengurus Laman Web', 'Reka Bentuk UI/UX'];
 
         const defaultExperiences = [
           { id: 1, year: '2023 - Kini', title: 'Pereka Web & Pengurus Laman Web', company: 'Madi Digital', desc: 'Merekabentuk & membina portal klien, landing page, dan sistem pengurusan tugasan web.' },
@@ -1402,21 +1389,20 @@
         const defaultFeedPosts = [
           {
             id: 'feed-1',
-            text: 'Selamat datang ke sistem peribadi MADI! Hari ini selesai menyusun semula menu aplikasi dengan lebih ringkas dan ceria.',
+            text: 'Selamat datang ke MADI App! Cloud Sync sedia beroperasi sepenuhnya antara iPad dan iPhone.',
             image: '',
             mood: '🚀 Produktif',
-            category: 'Diari Peribadi',
+            category: 'Aktiviti',
             timeAgo: 'Baru sahaja',
             likes: 1,
             liked: true,
             showComments: true,
             comments: [
-              { author: 'Ikmal Madihah', text: 'Sangat mudah diguna dan kemas!', time: 'Baru sahaja' }
+              { author: 'Ikmal Madihah', text: 'Semua disinkronkan secara automatik!', time: 'Baru sahaja' }
             ]
           }
         ];
 
-        // Storage load
         const loadInitialData = (key, fallback) => {
           const saved = localStorage.getItem(key);
           return saved ? JSON.parse(saved) : fallback;
@@ -1430,88 +1416,48 @@
         const events = ref(loadInitialData('madi_events', defaultEvents));
         const feedPosts = ref(loadInitialData('madi_feed', defaultFeedPosts));
 
-        // --- REAL-TIME CLOUD SYNC LOGIC (FIREBASE) ---
+        // --- UNIVERSAL CLOUD SYNC ENGINE (KVDB + AUTO POLLING) ---
         const syncKeyInput = ref(localStorage.getItem('madi_sync_key') || '');
         const activeSyncKey = ref(localStorage.getItem('madi_sync_key') || '');
         const isCloudSyncing = ref(false);
-        let unsubscribeCloud = null;
-        let isReceivingRemoteData = false;
+        let syncPollInterval = null;
+        let isUpdatingFromCloud = false;
 
-        const initFirebaseCloud = async () => {
-          if (!window.FirebaseModules) return;
-          const { initializeApp, getAuth, signInAnonymously, signInWithCustomToken, getFirestore } = window.FirebaseModules;
-          
+        const BUCKET_ID = 'madi_ikmal_app_2026';
+
+        const fetchFromCloud = async (key) => {
+          if (!key) return false;
           try {
-            const firebaseConfig = typeof __firebase_config !== 'undefined' 
-              ? JSON.parse(__firebase_config) 
-              : {
-                  apiKey: "AIzaSy_demo",
-                  authDomain: "madi-app.firebaseapp.com",
-                  projectId: "madi-app",
-                  storageBucket: "madi-app.appspot.com",
-                  messagingSenderId: "123456789",
-                  appId: "1:123456789:web:demo"
-                };
+            const cleanKey = key.trim().toUpperCase();
+            const res = await fetch(`https://kvdb.io/${BUCKET_ID}/${cleanKey}`, { cache: 'no-cache' });
+            if (res.ok) {
+              const cloudData = await res.json();
+              if (cloudData && cloudData.profile) {
+                isUpdatingFromCloud = true;
+                if (cloudData.profile) profile.value = cloudData.profile;
+                if (cloudData.skills) skills.value = cloudData.skills;
+                if (cloudData.experiences) experiences.value = cloudData.experiences;
+                if (cloudData.websites) websites.value = cloudData.websites;
+                if (cloudData.tasks) tasks.value = cloudData.tasks;
+                if (cloudData.events) events.value = cloudData.events;
+                if (cloudData.feedPosts) feedPosts.value = cloudData.feedPosts;
 
-            const app = initializeApp(firebaseConfig);
-            const auth = getAuth(app);
-            const db = getFirestore(app);
-
-            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-              await signInWithCustomToken(auth, __initial_auth_token);
-            } else {
-              await signInAnonymously(auth);
-            }
-
-            window.madiDB = db;
-            window.madiAppId = typeof __app_id !== 'undefined' ? __app_id : 'madi-app-default';
-
-            if (activeSyncKey.value) {
-              subscribeToCloud(activeSyncKey.value);
+                isCloudSyncing.value = true;
+                nextTick(() => { isUpdatingFromCloud = false; });
+                return true;
+              }
             }
           } catch (err) {
-            console.log('Local Storage fallback mode active.');
+            console.log('Fetch cloud error:', err);
           }
+          return false;
         };
 
-        const subscribeToCloud = (key) => {
-          if (!window.madiDB || !key) return;
-          const { doc, onSnapshot } = window.FirebaseModules;
-          const cleanKey = key.trim().toUpperCase();
-
-          if (unsubscribeCloud) unsubscribeCloud();
-
-          const syncDocRef = doc(window.madiDB, 'artifacts', window.madiAppId, 'public', 'data', 'madi_sync', cleanKey);
-
-          unsubscribeCloud = onSnapshot(syncDocRef, (docSnap) => {
-            if (docSnap.exists()) {
-              const cloudData = docSnap.data();
-              isReceivingRemoteData = true;
-              
-              if (cloudData.profile) profile.value = cloudData.profile;
-              if (cloudData.skills) skills.value = cloudData.skills;
-              if (cloudData.experiences) experiences.value = cloudData.experiences;
-              if (cloudData.websites) websites.value = cloudData.websites;
-              if (cloudData.tasks) tasks.value = cloudData.tasks;
-              if (cloudData.events) events.value = cloudData.events;
-              if (cloudData.feedPosts) feedPosts.value = cloudData.feedPosts;
-
-              isCloudSyncing.value = true;
-              nextTick(() => { isReceivingRemoteData = false; });
-            }
-          }, (err) => {
-            console.log('Snapshot listener error:', err);
-          });
-        };
-
-        const syncToCloudNow = async () => {
-          if (!window.madiDB || !activeSyncKey.value || isReceivingRemoteData) return;
-          const { doc, setDoc } = window.FirebaseModules;
-          const cleanKey = activeSyncKey.value.trim().toUpperCase();
-          const syncDocRef = doc(window.madiDB, 'artifacts', window.madiAppId, 'public', 'data', 'madi_sync', cleanKey);
-
+        const pushToCloud = async (key) => {
+          if (!key || isUpdatingFromCloud) return;
           try {
-            await setDoc(syncDocRef, {
+            const cleanKey = key.trim().toUpperCase();
+            const payload = {
               profile: profile.value,
               skills: skills.value,
               experiences: experiences.value,
@@ -1520,27 +1466,55 @@
               events: events.value,
               feedPosts: feedPosts.value,
               updatedAt: new Date().toISOString()
-            }, { merge: true });
-            
-            isCloudSyncing.value = true;
-            triggerToast('Cloud Sync', 'Data berjaya disinkronkan ke Awan.', 'success');
+            };
+
+            const res = await fetch(`https://kvdb.io/${BUCKET_ID}/${cleanKey}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+
+            if (res.ok) {
+              isCloudSyncing.value = true;
+            }
           } catch (err) {
-            console.log('Error syncing to cloud:', err);
+            console.log('Push cloud error:', err);
           }
         };
 
-        const connectCloudSync = () => {
-          if (!syncKeyInput.value.trim()) return;
+        const startAutoSyncPolling = (key) => {
+          if (syncPollInterval) clearInterval(syncPollInterval);
+          syncPollInterval = setInterval(() => {
+            if (activeSyncKey.value) {
+              fetchFromCloud(activeSyncKey.value);
+            }
+          }, 6000); // Polling every 6s
+        };
+
+        const connectCloudSync = async () => {
           const key = syncKeyInput.value.trim().toUpperCase();
+          if (!key) {
+            triggerToast('Ralat', 'Sila masukkan Kod Sync!', 'info');
+            return;
+          }
           activeSyncKey.value = key;
           localStorage.setItem('madi_sync_key', key);
-          
-          if (window.madiDB) {
-            subscribeToCloud(key);
-            syncToCloudNow();
-          } else {
-            triggerToast('Kod Disimpan', `Kod Sync: ${key}. Memuat data...`, 'success');
+
+          const found = await fetchFromCloud(key);
+          if (!found) {
+            await pushToCloud(key);
           }
+
+          isCloudSyncing.value = true;
+          startAutoSyncPolling(key);
+          triggerToast('Cloud Sync Aktif!', `Tersambung dengan Kod: ${key}`, 'success');
+        };
+
+        const syncToCloudNow = async () => {
+          if (!activeSyncKey.value) return;
+          await pushToCloud(activeSyncKey.value);
+          await fetchFromCloud(activeSyncKey.value);
+          triggerToast('Sync Berjaya', 'Data terkini telah disinkronkan.', 'success');
         };
 
         const saveAndSync = () => {
@@ -1552,23 +1526,26 @@
           localStorage.setItem('madi_events', JSON.stringify(events.value));
           localStorage.setItem('madi_feed', JSON.stringify(feedPosts.value));
 
-          if (isCloudSyncing.value && !isReceivingRemoteData) {
-            syncToCloudNow();
+          if (activeSyncKey.value && !isUpdatingFromCloud) {
+            pushToCloud(activeSyncKey.value);
           }
         };
 
         watch([profile, skills, experiences, websites, tasks, events, feedPosts], saveAndSync, { deep: true });
 
         onMounted(() => {
-          setTimeout(initFirebaseCloud, 500);
+          if (activeSyncKey.value) {
+            fetchFromCloud(activeSyncKey.value);
+            startAutoSyncPolling(activeSyncKey.value);
+          }
         });
 
-        // --- MY FEED & DIARY LOGIC ---
+        // --- MY FEED LOGIC ---
         const newFeed = ref({
           text: '',
           image: '',
           mood: '🚀 Produktif',
-          category: 'Diari Peribadi'
+          category: 'Aktiviti'
         });
 
         const triggerFeedImageSelect = () => {
@@ -1606,7 +1583,7 @@
             comments: []
           });
 
-          newFeed.value = { text: '', image: '', mood: '🚀 Produktif', category: 'Diari Peribadi' };
+          newFeed.value = { text: '', image: '', mood: '🚀 Produktif', category: 'Aktiviti' };
           triggerToast('Disiarkan!', 'Hantaran aktiviti berjaya dikongsi.', 'success');
         };
 
