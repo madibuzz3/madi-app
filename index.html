@@ -43,6 +43,18 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 
+  <!-- Firebase Cloud Sync SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    window.FirebaseModules = {
+      initializeApp, getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged,
+      getFirestore, doc, setDoc, onSnapshot, getDoc
+    };
+  </script>
+
   <style>
     [v-cloak] { display: none; }
     /* Custom Scrollbar */
@@ -116,8 +128,19 @@
             </button>
           </nav>
 
-          <!-- Butang Bahasa, Notifikasi & Sandaran -->
+          <!-- Butang Bahasa, Cloud Status & Tetapan -->
           <div class="flex items-center gap-2">
+            <!-- Indikator Status Cloud Sync -->
+            <button 
+              @click="activeTab = 'sandaran'" 
+              :class="isCloudSyncing ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-slate-800 text-slate-400 border-slate-700'"
+              class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all"
+              :title="isCloudSyncing ? 'Cloud Sync Aktif' : 'Cloud Sync Tidak Aktif'"
+            >
+              <i class="fa-solid fa-cloud text-sm" :class="isCloudSyncing ? 'text-emerald-400 animate-pulse' : 'text-slate-500'"></i>
+              <span>{{ isCloudSyncing ? 'Cloud Sync' : 'Offline' }}</span>
+            </button>
+
             <!-- Butang Tukar Bahasa BM / EN -->
             <button 
               @click="toggleLanguage" 
@@ -375,7 +398,6 @@
               <option value="Penyelenggaraan">{{ t('maintenance') }}</option>
             </select>
 
-            <!-- Butang Prominen Tambah Rekod Website -->
             <button @click="openAddWebModal" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-indigo-600/30 transition-all flex items-center gap-2">
               <i class="fa-solid fa-plus text-sm"></i> {{ t('add_web_btn') }}
             </button>
@@ -408,7 +430,7 @@
               </p>
             </div>
 
-            <!-- Panel Butang Tindakan (Sunting / Padam / Buka) -->
+            <!-- Panel Butang Tindakan -->
             <div class="pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
               <span class="text-xs text-slate-400 flex items-center gap-1.5">
                 <i class="fa-solid fa-list-check text-slate-500"></i>
@@ -455,7 +477,6 @@
             </button>
           </div>
 
-          <!-- Butang Prominen Tambah Rekod Tugasan -->
           <button @click="openAddTaskModal" class="w-full sm:w-auto px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-indigo-600/30 transition-all flex items-center justify-center gap-2">
             <i class="fa-solid fa-plus text-sm"></i> {{ t('add_task_btn') }}
           </button>
@@ -618,9 +639,50 @@
         </div>
       </section>
 
-      <!-- MODUL E: SANDARAN & TETAPAN -->
+      <!-- MODUL E: SANDARAN, CLOUD SYNC & TETAPAN -->
       <section v-if="activeTab === 'sandaran'" class="max-w-3xl mx-auto space-y-6">
-        <div class="bg-gradient-to-br from-indigo-900/40 to-slate-900 border border-indigo-500/30 rounded-2xl p-6 space-y-3 shadow-xl">
+        
+        <!-- BAHAGIAN UTAMA: CLOUD SYNC (SINKRONISASI AWAN PAD & IPHONE) -->
+        <div class="bg-gradient-to-br from-indigo-900/60 to-slate-900 border border-indigo-500/40 rounded-3xl p-6 space-y-4 shadow-2xl relative overflow-hidden">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-indigo-600/30 border border-indigo-500/40 flex items-center justify-center text-indigo-400 text-2xl shadow-lg">
+              <i class="fa-solid fa-cloud-arrow-up"></i>
+            </div>
+            <div>
+              <h3 class="font-bold text-lg text-white">Cloud Sync (iPad & iPhone)</h3>
+              <p class="text-xs text-slate-300">Sinkronkan data tugas, website, dan profil antara iPad dan iPhone secara automatik.</p>
+            </div>
+          </div>
+
+          <div class="bg-slate-950/80 p-4 sm:p-5 rounded-2xl border border-slate-800 space-y-4">
+            <div class="space-y-1.5">
+              <label class="block text-xs font-semibold text-slate-300">Masukkan Kod Sync Peribadi Anda:</label>
+              <div class="flex gap-2">
+                <input v-model="syncKeyInput" type="text" placeholder="e.g. IKMAL2026" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white uppercase tracking-wider font-mono focus:outline-none focus:border-indigo-500">
+                <button @click="connectCloudSync" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-indigo-600/30 transition-all flex items-center gap-1.5 whitespace-nowrap">
+                  <i class="fa-solid fa-plug"></i> Sambung Awan
+                </button>
+              </div>
+              <p class="text-[11px] text-slate-400 pt-1">
+                <i class="fa-solid fa-circle-info text-indigo-400"></i> Masukkan Kod Sync yang <strong>SAMA</strong> di iPad dan iPhone anda untuk berkongsi data secara automatik.
+              </p>
+            </div>
+
+            <!-- Status Terkini Cloud Sync -->
+            <div v-if="isCloudSyncing" class="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center justify-between text-xs">
+              <div class="flex items-center gap-2 text-emerald-300">
+                <i class="fa-solid fa-circle-check text-base"></i>
+                <span>Tersambung ke Awan: <strong class="font-mono text-white">{{ activeSyncKey }}</strong></span>
+              </div>
+              <button @click="syncToCloudNow" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg text-[11px] transition-all">
+                <i class="fa-solid fa-arrows-rotate"></i> Sync Sekarang
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panduan PWA Mobile -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3">
           <div class="flex items-center gap-3">
             <i class="fa-solid fa-mobile-screen-button text-3xl text-indigo-400"></i>
             <div>
@@ -634,9 +696,10 @@
           </div>
         </div>
 
+        <!-- Eksport & Import Fail JSON (Manual Backup) -->
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6">
           <h3 class="font-bold text-lg text-white border-b border-slate-800 pb-3 flex items-center gap-2">
-            <i class="fa-solid fa-database text-indigo-400"></i> {{ t('backup_title') }}
+            <i class="fa-solid fa-database text-indigo-400"></i> {{ t('backup_title') }} (Pindahan Manual)
           </h3>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1226,13 +1289,137 @@
         const tasks = ref(loadInitialData('madi_tasks', defaultTasks));
         const events = ref(loadInitialData('madi_events', defaultEvents));
 
-        // Auto Save to LocalStorage
-        watch(profile, (val) => localStorage.setItem('madi_profile', JSON.stringify(val)), { deep: true });
-        watch(skills, (val) => localStorage.setItem('madi_skills', JSON.stringify(val)), { deep: true });
-        watch(experiences, (val) => localStorage.setItem('madi_experiences', JSON.stringify(val)), { deep: true });
-        watch(websites, (val) => localStorage.setItem('madi_websites', JSON.stringify(val)), { deep: true });
-        watch(tasks, (val) => localStorage.setItem('madi_tasks', JSON.stringify(val)), { deep: true });
-        watch(events, (val) => localStorage.setItem('madi_events', JSON.stringify(val)), { deep: true });
+        // --- REAL-TIME CLOUD SYNC LOGIC (FIREBASE) ---
+        const syncKeyInput = ref(localStorage.getItem('madi_sync_key') || '');
+        const activeSyncKey = ref(localStorage.getItem('madi_sync_key') || '');
+        const isCloudSyncing = ref(false);
+        let unsubscribeCloud = null;
+        let isReceivingRemoteData = false;
+
+        const initFirebaseCloud = async () => {
+          if (!window.FirebaseModules) return;
+          const { initializeApp, getAuth, signInAnonymously, signInWithCustomToken, getFirestore } = window.FirebaseModules;
+          
+          try {
+            const firebaseConfig = typeof __firebase_config !== 'undefined' 
+              ? JSON.parse(__firebase_config) 
+              : {
+                  apiKey: "AIzaSy_demo",
+                  authDomain: "madi-app.firebaseapp.com",
+                  projectId: "madi-app",
+                  storageBucket: "madi-app.appspot.com",
+                  messagingSenderId: "123456789",
+                  appId: "1:123456789:web:demo"
+                };
+
+            const app = initializeApp(firebaseConfig);
+            const auth = getAuth(app);
+            const db = getFirestore(app);
+
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+              await signInWithCustomToken(auth, __initial_auth_token);
+            } else {
+              await signInAnonymously(auth);
+            }
+
+            window.madiDB = db;
+            window.madiAppId = typeof __app_id !== 'undefined' ? __app_id : 'madi-app-default';
+
+            if (activeSyncKey.value) {
+              subscribeToCloud(activeSyncKey.value);
+            }
+          } catch (err) {
+            console.log('Local Storage fallback mode active.');
+          }
+        };
+
+        const subscribeToCloud = (key) => {
+          if (!window.madiDB || !key) return;
+          const { doc, onSnapshot } = window.FirebaseModules;
+          const cleanKey = key.trim().toUpperCase();
+
+          if (unsubscribeCloud) unsubscribeCloud();
+
+          // Rule 1 Strict Path: /artifacts/{appId}/public/data/madi_sync
+          const syncDocRef = doc(window.madiDB, 'artifacts', window.madiAppId, 'public', 'data', 'madi_sync', cleanKey);
+
+          unsubscribeCloud = onSnapshot(syncDocRef, (docSnap) => {
+            if (docSnap.exists()) {
+              const cloudData = docSnap.data();
+              isReceivingRemoteData = true;
+              
+              if (cloudData.profile) profile.value = cloudData.profile;
+              if (cloudData.skills) skills.value = cloudData.skills;
+              if (cloudData.experiences) experiences.value = cloudData.experiences;
+              if (cloudData.websites) websites.value = cloudData.websites;
+              if (cloudData.tasks) tasks.value = cloudData.tasks;
+              if (cloudData.events) events.value = cloudData.events;
+
+              isCloudSyncing.value = true;
+              nextTick(() => { isReceivingRemoteData = false; });
+            }
+          }, (err) => {
+            console.log('Snapshot listener error:', err);
+          });
+        };
+
+        const syncToCloudNow = async () => {
+          if (!window.madiDB || !activeSyncKey.value || isReceivingRemoteData) return;
+          const { doc, setDoc } = window.FirebaseModules;
+          const cleanKey = activeSyncKey.value.trim().toUpperCase();
+          const syncDocRef = doc(window.madiDB, 'artifacts', window.madiAppId, 'public', 'data', 'madi_sync', cleanKey);
+
+          try {
+            await setDoc(syncDocRef, {
+              profile: profile.value,
+              skills: skills.value,
+              experiences: experiences.value,
+              websites: websites.value,
+              tasks: tasks.value,
+              events: events.value,
+              updatedAt: new Date().toISOString()
+            }, { merge: true });
+            
+            isCloudSyncing.value = true;
+            triggerToast('Cloud Sync', 'Data berjaya disinkronkan ke Awan.', 'success');
+          } catch (err) {
+            console.log('Error syncing to cloud:', err);
+          }
+        };
+
+        const connectCloudSync = () => {
+          if (!syncKeyInput.value.trim()) return;
+          const key = syncKeyInput.value.trim().toUpperCase();
+          activeSyncKey.value = key;
+          localStorage.setItem('madi_sync_key', key);
+          
+          if (window.madiDB) {
+            subscribeToCloud(key);
+            syncToCloudNow();
+          } else {
+            triggerToast('Kod Disimpan', `Kod Sync: ${key}. Memuat data...`, 'success');
+          }
+        };
+
+        // Auto Save to LocalStorage & Auto Push to Cloud on Changes
+        const saveAndSync = () => {
+          localStorage.setItem('madi_profile', JSON.stringify(profile.value));
+          localStorage.setItem('madi_skills', JSON.stringify(skills.value));
+          localStorage.setItem('madi_experiences', JSON.stringify(experiences.value));
+          localStorage.setItem('madi_websites', JSON.stringify(websites.value));
+          localStorage.setItem('madi_tasks', JSON.stringify(tasks.value));
+          localStorage.setItem('madi_events', JSON.stringify(events.value));
+
+          if (isCloudSyncing.value && !isReceivingRemoteData) {
+            syncToCloudNow();
+          }
+        };
+
+        watch([profile, skills, experiences, websites, tasks, events], saveAndSync, { deep: true });
+
+        onMounted(() => {
+          setTimeout(initFirebaseCloud, 500);
+        });
 
         // --- COMPUTED WIDGETS ---
         const topLiveWebsites = computed(() => {
@@ -1822,7 +2009,12 @@
           exportDataJSON,
           importDataJSON,
           resetAllData,
-          formatDate
+          formatDate,
+          syncKeyInput,
+          activeSyncKey,
+          isCloudSyncing,
+          connectCloudSync,
+          syncToCloudNow
         };
       }
     }).mount('#app');
