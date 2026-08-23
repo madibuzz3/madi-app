@@ -1,0 +1,1831 @@
+<!DOCTYPE html>
+<html lang="ms" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>MADI - Pengurus Website & Tugas (Ikmal Madihah)</title>
+
+  <!-- Tag Khas Aplikasi Standalone iPad/iPhone (PWA) -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MADI">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3685/3685253.png">
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Vue 3 CDN -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+  <!-- FontAwesome 6 CDN -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Cropper.js CSS & JS CDN (Untuk Alat Pemotong Gambar) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+
+  <style>
+    [v-cloak] { display: none; }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    /* Cropper Custom Styling */
+    .cropper-container {
+      max-width: 100% !important;
+    }
+    .cropper-bg {
+      background-image: none !important;
+      background-color: #020617 !important;
+    }
+    .cropper-view-box {
+      outline: 2px solid #6366f1 !important;
+      outline-color: rgba(99, 102, 241, 0.9) !important;
+    }
+    .cropper-line, .cropper-point {
+      background-color: #818cf8 !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans flex flex-col antialiased selection:bg-indigo-500 selection:text-white">
+
+  <div id="app" v-cloak class="flex-1 flex flex-col">
+    <!-- Hidden File Input untuk Gambar Profil -->
+    <input type="file" ref="avatarFileInput" accept="image/*" @change="handleAvatarUpload" class="hidden">
+
+    <!-- Header / Navibar -->
+    <header class="sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-slate-800">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between h-16">
+          <!-- Logo & Tajuk -->
+          <div class="flex items-center gap-3 cursor-pointer" @click="activeTab = 'profil'">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white font-bold text-xl shadow-lg shadow-indigo-500/30">
+              IM
+            </div>
+            <div>
+              <h1 class="font-bold text-lg leading-tight tracking-wide text-white">MADI</h1>
+              <p class="text-xs text-slate-400">{{ t('app_subtitle') }}</p>
+            </div>
+          </div>
+
+          <!-- Navigasi Desktop -->
+          <nav class="hidden md:flex items-center gap-1 bg-slate-950/60 p-1.5 rounded-xl border border-slate-800/80">
+            <button 
+              v-for="item in navItems" 
+              :key="item.id"
+              @click="activeTab = item.id"
+              :class="[
+                'px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2',
+                activeTab === item.id 
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30' 
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+              ]"
+            >
+              <i :class="item.icon"></i>
+              <span>{{ t(item.langKey) }}</span>
+            </button>
+          </nav>
+
+          <!-- Butang Bahasa, Notifikasi & Sandaran -->
+          <div class="flex items-center gap-2">
+            <!-- Butang Tukar Bahasa BM / EN -->
+            <button 
+              @click="toggleLanguage" 
+              class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition-all"
+              title="Tukar Bahasa / Switch Language"
+            >
+              <i class="fa-solid fa-language text-indigo-400 text-sm"></i>
+              <span>{{ currentLang === 'ms' ? 'BM' : 'EN' }}</span>
+            </button>
+
+            <!-- Notifikasi -->
+            <button 
+              @click="triggerPushNotification" 
+              class="p-2.5 text-slate-400 hover:text-amber-400 hover:bg-slate-800 rounded-xl transition-all relative"
+              :title="t('notification_title')"
+            >
+              <i class="fa-solid fa-bell text-lg"></i>
+              <span v-if="todayItemsCount > 0" class="absolute top-1 right-1 w-2.5 h-2.5 bg-amber-500 rounded-full animate-ping"></span>
+              <span v-if="todayItemsCount > 0" class="absolute top-1 right-1 w-2.5 h-2.5 bg-amber-500 rounded-full"></span>
+            </button>
+
+            <!-- Tetapan -->
+            <button 
+              @click="activeTab = 'sandaran'"
+              :class="activeTab === 'sandaran' ? 'text-indigo-400 bg-slate-800' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'"
+              class="p-2.5 rounded-xl transition-all"
+              :title="t('nav_settings')"
+            >
+              <i class="fa-solid fa-gear text-lg"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Navigasi Mudah Alih (Bawah/Tab Bar) -->
+      <div class="md:hidden flex border-t border-slate-800 bg-slate-900/95 px-2 py-1 justify-around">
+        <button 
+          v-for="item in navItems" 
+          :key="item.id"
+          @click="activeTab = item.id"
+          :class="[
+            'flex flex-col items-center py-1.5 px-3 rounded-lg text-xs font-medium transition-all',
+            activeTab === item.id ? 'text-indigo-400' : 'text-slate-400'
+          ]"
+        >
+          <i :class="[item.icon, 'text-base mb-1']"></i>
+          <span>{{ t(item.shortLangKey) }}</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Mesej Toast Notifikasi -->
+    <transition name="fade">
+      <div v-if="toast.show" class="fixed bottom-5 right-5 z-50 bg-slate-800 border border-indigo-500/50 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3">
+        <i :class="['fa-solid text-xl', toast.type === 'success' ? 'fa-circle-check text-emerald-400' : 'fa-circle-info text-indigo-400']"></i>
+        <div>
+          <p class="text-sm font-semibold">{{ toast.title }}</p>
+          <p class="text-xs text-slate-300">{{ toast.message }}</p>
+        </div>
+      </div>
+    </transition>
+
+    <!-- Kandungan Utama -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+
+      <!-- MODUL A: PROFIL & CV -->
+      <section v-if="activeTab === 'profil'" class="space-y-6">
+        <!-- Kad Profil Utama -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 relative overflow-hidden shadow-xl">
+          <div class="absolute -top-24 -right-24 w-60 h-60 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none"></div>
+          
+          <div class="flex flex-col md:flex-row gap-6 items-center md:items-start text-center md:text-left relative z-10">
+            <!-- Gambar Profil -->
+            <div class="relative group">
+              <img :src="profile.avatar" alt="Gambar Profil Ikmal Madihah" class="w-32 h-32 sm:w-36 sm:h-36 rounded-2xl object-cover ring-4 ring-indigo-500/30 shadow-2xl bg-slate-800">
+              <button @click="triggerAvatarSelect" class="absolute bottom-2 right-2 bg-indigo-600 text-white p-2.5 rounded-xl shadow-lg hover:bg-indigo-500 transition-all text-xs" :title="t('crop_title')">
+                <i class="fa-solid fa-camera"></i>
+              </button>
+            </div>
+
+            <!-- Maklumat Diri -->
+            <div class="flex-1 space-y-3">
+              <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">{{ profile.name }}</h2>
+                  <p class="text-indigo-400 font-medium text-base sm:text-lg">{{ profile.title }}</p>
+                </div>
+                <button @click="showEditProfileModal = true" class="hidden md:inline-flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-700 transition-all">
+                  <i class="fa-solid fa-user-pen"></i> {{ t('edit_profile') }}
+                </button>
+              </div>
+
+              <p class="text-slate-300 text-sm leading-relaxed max-w-3xl">{{ profile.bio }}</p>
+
+              <!-- Akses Pantas Hubungi -->
+              <div class="flex flex-wrap gap-2 pt-2 justify-center md:justify-start">
+                <a v-if="profile.whatsapp" :href="'https://wa.me/' + profile.whatsapp" target="_blank" class="inline-flex items-center gap-2 px-3.5 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 text-xs font-medium rounded-lg border border-emerald-500/30 transition-all">
+                  <i class="fa-brands fa-whatsapp text-sm"></i> WhatsApp
+                </a>
+                <a v-if="profile.email" :href="'mailto:' + profile.email" class="inline-flex items-center gap-2 px-3.5 py-1.5 bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 text-xs font-medium rounded-lg border border-sky-500/30 transition-all">
+                  <i class="fa-regular fa-envelope text-sm"></i> {{ t('email') }}
+                </a>
+                <span v-if="profile.location" class="inline-flex items-center gap-2 px-3.5 py-1.5 bg-slate-800 text-slate-300 text-xs font-medium rounded-lg border border-slate-700">
+                  <i class="fa-solid fa-location-dot text-slate-400"></i> {{ profile.location }}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Widget Ringkasan Pantas -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Widget 3 Website Live Teratas -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-semibold text-white flex items-center gap-2 text-sm">
+                <i class="fa-solid fa-globe text-emerald-400"></i> {{ t('top_websites') }}
+              </h3>
+              <button @click="activeTab = 'websites'" class="text-xs text-indigo-400 hover:underline">{{ t('view_all') }} ({{ websites.length }})</button>
+            </div>
+            <div class="space-y-3">
+              <div v-for="site in topLiveWebsites" :key="site.id" class="p-3 bg-slate-950/60 rounded-xl border border-slate-800/80 flex items-center justify-between hover:border-slate-700 transition-all">
+                <div class="truncate mr-2">
+                  <p class="font-medium text-sm text-slate-200 truncate">{{ site.name }}</p>
+                  <p class="text-xs text-slate-400 truncate">{{ site.url }}</p>
+                </div>
+                <a :href="site.url" target="_blank" class="px-3 py-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-xs font-medium rounded-lg hover:bg-emerald-500/20 flex-shrink-0">
+                  {{ t('open') }} <i class="fa-solid fa-arrow-up-right-from-square text-[10px] ml-1"></i>
+                </a>
+              </div>
+              <p v-if="topLiveWebsites.length === 0" class="text-xs text-slate-500 italic text-center py-4">{{ t('no_live_websites') }}</p>
+            </div>
+          </div>
+
+          <!-- Widget 3 Tugas Segera Teratas -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-semibold text-white flex items-center gap-2 text-sm">
+                <i class="fa-solid fa-list-check text-amber-400"></i> {{ t('urgent_tasks') }}
+              </h3>
+              <button @click="activeTab = 'tasks'" class="text-xs text-indigo-400 hover:underline">{{ t('view_all') }} ({{ tasks.length }})</button>
+            </div>
+            <div class="space-y-3">
+              <div v-for="task in topUrgentTasks" :key="task.id" class="p-3 bg-slate-950/60 rounded-xl border border-slate-800/80 flex items-center justify-between">
+                <div class="flex items-center gap-3 truncate mr-2">
+                  <button @click="toggleTaskComplete(task.id)" class="w-5 h-5 rounded border border-slate-600 flex items-center justify-center text-xs hover:border-emerald-500 transition-all">
+                    <i v-if="task.completed" class="fa-solid fa-check text-emerald-400"></i>
+                  </button>
+                  <div class="truncate">
+                    <p class="font-medium text-sm text-slate-200 truncate" :class="{'line-through text-slate-500': task.completed}">{{ task.title }}</p>
+                    <p class="text-[11px] text-slate-400">{{ t('due_date') }}: <span class="text-amber-400">{{ formatDate(task.dueDate) }}</span></p>
+                  </div>
+                </div>
+                <span :class="getPriorityBadgeClass(task.priority)" class="text-[10px] px-2 py-0.5 rounded font-semibold flex-shrink-0">
+                  {{ getPriorityText(task.priority) }}
+                </span>
+              </div>
+              <p v-if="topUrgentTasks.length === 0" class="text-xs text-slate-500 italic text-center py-4">{{ t('no_urgent_tasks') }}</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bahagian Kemahiran & Timeline Pengalaman -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Modul Pengurusan Kemahiran -->
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-semibold text-white flex items-center gap-2 text-sm">
+                <i class="fa-solid fa-code text-indigo-400"></i> {{ t('digital_skills') }}
+              </h3>
+              <div class="flex gap-1">
+                <label class="cursor-pointer px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-lg border border-slate-700" :title="t('upload_skills')">
+                  <i class="fa-solid fa-file-import"></i>
+                  <input type="file" accept=".txt,.json" @change="handleSkillsUpload" class="hidden">
+                </label>
+              </div>
+            </div>
+
+            <!-- Input Tambah Kemahiran -->
+            <div class="flex gap-2">
+              <input v-model="newSkillInput" @keyup.enter="addSkill" type="text" :placeholder="t('add_skill_placeholder')" class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500">
+              <button @click="addSkill" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition-all flex items-center gap-1">
+                <i class="fa-solid fa-plus text-[10px]"></i> {{ t('add') }}
+              </button>
+            </div>
+
+            <!-- Senarai Kemahiran -->
+            <div class="flex flex-wrap gap-2 pt-2 max-h-60 overflow-y-auto">
+              <span v-for="(skill, index) in skills" :key="index" class="px-3 py-1 bg-slate-800/80 text-slate-200 text-xs rounded-xl border border-slate-700 flex items-center gap-2 group hover:border-indigo-500/50 transition-all">
+                <span>{{ skill }}</span>
+                <button @click="removeSkill(index)" class="text-slate-500 hover:text-rose-400 transition-all text-[11px]" :title="t('delete')">
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+              </span>
+              <p v-if="skills.length === 0" class="text-xs text-slate-500 italic">{{ t('no_skills') }}</p>
+            </div>
+          </div>
+
+          <!-- Modul Rekod Pengalaman -->
+          <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-semibold text-white flex items-center gap-2 text-sm">
+                <i class="fa-solid fa-briefcase text-sky-400"></i> {{ t('experience_title') }}
+              </h3>
+              <button @click="openAddExpModal" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl shadow-md transition-all flex items-center gap-1.5">
+                <i class="fa-solid fa-plus"></i> {{ t('add_record') }}
+              </button>
+            </div>
+
+            <!-- Senarai Timeline -->
+            <div class="space-y-4 relative pl-4 border-l-2 border-slate-800 my-2">
+              <div v-for="(exp, idx) in sortedExperiences" :key="exp.id" class="relative group">
+                <!-- Dot Timeline -->
+                <div class="absolute -left-[21px] top-1.5 w-3 h-3 rounded-full bg-indigo-500 border-2 border-slate-900"></div>
+                
+                <div class="bg-slate-950/60 p-4 rounded-xl border border-slate-800/80 hover:border-slate-700 transition-all space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20">
+                      {{ exp.year }}
+                    </span>
+                    <div class="flex items-center gap-2">
+                      <button @click="editExp(exp)" class="px-2 py-1 text-slate-300 hover:text-indigo-400 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs transition-all flex items-center gap-1">
+                        <i class="fa-solid fa-pen-to-square text-[11px]"></i> {{ t('edit') }}
+                      </button>
+                      <button @click="deleteExp(exp.id)" class="px-2 py-1 text-rose-400 hover:text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 rounded-lg text-xs transition-all flex items-center gap-1">
+                        <i class="fa-solid fa-trash text-[11px]"></i> {{ t('delete') }}
+                      </button>
+                    </div>
+                  </div>
+                  <h4 class="font-semibold text-sm text-white">{{ exp.title }}</h4>
+                  <p class="text-xs font-medium text-slate-400">{{ exp.company }}</p>
+                  <p v-if="exp.desc" class="text-xs text-slate-400 pt-1 leading-relaxed">{{ exp.desc }}</p>
+                </div>
+              </div>
+              <p v-if="experiences.length === 0" class="text-xs text-slate-500 italic pl-2">{{ t('no_exp') }}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODUL B: PENGURUS LAMAN WEB -->
+      <section v-if="activeTab === 'websites'" class="space-y-6">
+        <!-- Bar Carian & Butang Tambah Rekod Website -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+          <div class="relative w-full sm:w-80">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input v-model="webSearchQuery" type="text" :placeholder="t('search_web_placeholder')" class="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-4 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+            <select v-model="webStatusFilter" class="bg-slate-950 border border-slate-800 text-xs text-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:border-indigo-500">
+              <option value="Semua">{{ t('all_status') }}</option>
+              <option value="Live">Live</option>
+              <option value="Dalam Pembinaan">{{ t('in_dev') }}</option>
+              <option value="Penyelenggaraan">{{ t('maintenance') }}</option>
+            </select>
+
+            <!-- Butang Prominen Tambah Rekod Website -->
+            <button @click="openAddWebModal" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-indigo-600/30 transition-all flex items-center gap-2">
+              <i class="fa-solid fa-plus text-sm"></i> {{ t('add_web_btn') }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Grid Kad Laman Web -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div v-for="site in filteredWebsites" :key="site.id" class="bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-2xl p-5 flex flex-col justify-between transition-all group shadow-lg space-y-4">
+            <div class="space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="text-[10px] font-semibold tracking-wider text-indigo-400 uppercase bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20">
+                    {{ site.category }}
+                  </span>
+                  <h3 class="font-bold text-base text-white mt-1 group-hover:text-indigo-400 transition-colors">{{ site.name }}</h3>
+                </div>
+                <span :class="getWebStatusClass(site.status)" class="text-[10px] font-bold px-2.5 py-1 rounded-full border">
+                  {{ getStatusText(site.status) }}
+                </span>
+              </div>
+
+              <div class="text-xs text-slate-400 truncate flex items-center gap-1.5">
+                <i class="fa-solid fa-link text-slate-500 text-[10px]"></i>
+                <span class="truncate">{{ site.url }}</span>
+              </div>
+
+              <p class="text-xs text-slate-400 line-clamp-2 leading-relaxed bg-slate-950/40 p-2.5 rounded-xl border border-slate-800/60">
+                {{ site.notes || t('no_notes') }}
+              </p>
+            </div>
+
+            <!-- Panel Butang Tindakan (Sunting / Padam / Buka) -->
+            <div class="pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs text-slate-400 flex items-center gap-1.5">
+                <i class="fa-solid fa-list-check text-slate-500"></i>
+                <span>{{ getTasksCountForWebsite(site.id) }} {{ t('tasks_count') }}</span>
+              </span>
+
+              <div class="flex items-center gap-1.5">
+                <button @click="editWeb(site)" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl transition-all text-xs flex items-center gap-1">
+                  <i class="fa-solid fa-pen-to-square text-indigo-400"></i> {{ t('edit') }}
+                </button>
+                <button @click="deleteWeb(site.id)" class="px-2.5 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 rounded-xl transition-all text-xs flex items-center gap-1">
+                  <i class="fa-solid fa-trash"></i> {{ t('delete') }}
+                </button>
+                <a :href="site.url" target="_blank" class="px-2.5 py-1.5 bg-indigo-600/10 hover:bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 text-xs font-semibold rounded-xl transition-all flex items-center gap-1">
+                  {{ t('open') }} <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="filteredWebsites.length === 0" class="text-center py-12 bg-slate-900/50 border border-slate-800 rounded-2xl space-y-3">
+          <i class="fa-solid fa-globe text-4xl text-slate-600 mb-1"></i>
+          <p class="text-slate-400 text-sm">{{ t('no_websites_found') }}</p>
+          <button @click="openAddWebModal" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl shadow-lg transition-all inline-flex items-center gap-2">
+            <i class="fa-solid fa-plus"></i> {{ t('add_web_btn') }}
+          </button>
+        </div>
+      </section>
+
+      <!-- MODUL C: PENGURUS TUGASAN -->
+      <section v-if="activeTab === 'tasks'" class="space-y-6">
+        <!-- Tapisan & Butang Tambah Rekod Tugasan -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+          <div class="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 w-full sm:w-auto overflow-x-auto">
+            <button @click="taskTabFilter = 'Semua'" :class="taskTabFilter === 'Semua' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all">
+              {{ t('all') }} ({{ tasks.length }})
+            </button>
+            <button @click="taskTabFilter = 'Belum Selesai'" :class="taskTabFilter === 'Belum Selesai' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all">
+              {{ t('pending') }} ({{ pendingTasksCount }})
+            </button>
+            <button @click="taskTabFilter = 'Selesai'" :class="taskTabFilter === 'Selesai' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all">
+              {{ t('completed') }} ({{ completedTasksCount }})
+            </button>
+          </div>
+
+          <!-- Butang Prominen Tambah Rekod Tugasan -->
+          <button @click="openAddTaskModal" class="w-full sm:w-auto px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-indigo-600/30 transition-all flex items-center justify-center gap-2">
+            <i class="fa-solid fa-plus text-sm"></i> {{ t('add_task_btn') }}
+          </button>
+        </div>
+
+        <!-- Senarai Tugasan -->
+        <div class="space-y-3">
+          <div v-for="task in filteredTasks" :key="task.id" :class="['bg-slate-900 border rounded-2xl p-4 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4', task.completed ? 'border-slate-800/50 opacity-75' : 'border-slate-800 hover:border-slate-700']">
+            
+            <div class="flex items-start gap-3.5">
+              <button @click="toggleTaskComplete(task.id)" :class="['mt-0.5 w-6 h-6 rounded-lg border flex items-center justify-center transition-all flex-shrink-0', task.completed ? 'bg-emerald-500 border-emerald-500 text-slate-950 font-bold' : 'border-slate-600 hover:border-emerald-500 text-transparent']">
+                <i class="fa-solid fa-check text-xs"></i>
+              </button>
+
+              <div class="space-y-1">
+                <p :class="['font-semibold text-sm', task.completed ? 'line-through text-slate-500' : 'text-slate-100']">
+                  {{ task.title }}
+                </p>
+
+                <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                  <span :class="getPriorityBadgeClass(task.priority)" class="px-2 py-0.5 rounded text-[10px] font-bold">
+                    {{ getPriorityText(task.priority) }}
+                  </span>
+
+                  <span class="flex items-center gap-1">
+                    <i class="fa-regular fa-calendar-check text-slate-500"></i>
+                    {{ formatDate(task.dueDate) }}
+                  </span>
+
+                  <span v-if="getWebsiteName(task.websiteId)" class="flex items-center gap-1 text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20 text-[11px]">
+                    <i class="fa-solid fa-globe"></i> {{ getWebsiteName(task.websiteId) }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel Butang Tindakan Tugasan -->
+            <div class="flex items-center gap-2 self-end sm:self-center">
+              <button @click="editTask(task)" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl transition-all text-xs flex items-center gap-1">
+                <i class="fa-solid fa-pen-to-square text-indigo-400"></i> {{ t('edit') }}
+              </button>
+              <button @click="deleteTask(task.id)" class="px-2.5 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 rounded-xl transition-all text-xs flex items-center gap-1">
+                <i class="fa-solid fa-trash"></i> {{ t('delete') }}
+              </button>
+            </div>
+          </div>
+
+          <div v-if="filteredTasks.length === 0" class="text-center py-12 bg-slate-900/50 border border-slate-800 rounded-2xl space-y-3">
+            <i class="fa-solid fa-check-double text-4xl text-slate-600 mb-1"></i>
+            <p class="text-slate-400 text-sm">{{ t('no_tasks') }}</p>
+            <button @click="openAddTaskModal" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl shadow-lg transition-all inline-flex items-center gap-2">
+              <i class="fa-solid fa-plus"></i> {{ t('add_task_btn') }}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODUL D: KALENDAR & NOTIFIKASI -->
+      <section v-if="activeTab === 'calendar'" class="space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          
+          <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-lg text-white flex items-center gap-2">
+                <i class="fa-solid fa-calendar-days text-indigo-400"></i>
+                {{ calendarMonthName }} {{ calendarYear }}
+              </h3>
+              <div class="flex gap-2">
+                <button @click="prevMonth" class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl transition-all text-xs">
+                  <i class="fa-solid fa-chevron-left"></i>
+                </button>
+                <button @click="todayMonth" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl transition-all">
+                  {{ t('today') }}
+                </button>
+                <button @click="nextMonth" class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl transition-all text-xs">
+                  <i class="fa-solid fa-chevron-right"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-7 gap-1 text-center font-semibold text-xs text-slate-400 pb-2 border-b border-slate-800">
+              <div v-for="day in weekDaysList" :key="day">{{ day }}</div>
+            </div>
+
+            <div class="grid grid-cols-7 gap-1">
+              <div 
+                v-for="(day, idx) in calendarDays" 
+                :key="idx" 
+                @click="selectDate(day.dateStr)"
+                :class="[
+                  'min-h-[70px] p-1.5 rounded-xl border flex flex-col justify-between cursor-pointer transition-all',
+                  day.isCurrentMonth ? 'bg-slate-950/50 border-slate-800/80 hover:border-indigo-500/50' : 'bg-slate-950/10 border-transparent text-slate-600',
+                  isSelectedDate(day.dateStr) ? 'ring-2 ring-indigo-500 bg-indigo-950/30' : '',
+                  day.isToday ? 'border-amber-500/80 bg-amber-500/5' : ''
+                ]"
+              >
+                <div class="flex justify-between items-center">
+                  <span :class="['text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center', day.isToday ? 'bg-amber-500 text-slate-950' : 'text-slate-300']">
+                    {{ day.dayNum }}
+                  </span>
+                </div>
+
+                <div class="flex flex-col gap-1 mt-1">
+                  <div v-if="getItemCountForDate(day.dateStr).tasks > 0" class="text-[9px] font-bold bg-amber-500/20 text-amber-300 px-1 rounded truncate">
+                    {{ getItemCountForDate(day.dateStr).tasks }} {{ t('tasks_count') }}
+                  </div>
+                  <div v-if="getItemCountForDate(day.dateStr).events > 0" class="text-[9px] font-bold bg-indigo-500/20 text-indigo-300 px-1 rounded truncate">
+                    {{ getItemCountForDate(day.dateStr).events }} {{ t('events_count') }}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div>
+                <h4 class="font-bold text-white text-sm">{{ t('agenda') }}</h4>
+                <p class="text-xs text-indigo-400 font-medium">{{ formatDate(selectedDate) }}</p>
+              </div>
+              <button @click="openAddEventModal" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition-all flex items-center gap-1">
+                <i class="fa-solid fa-plus"></i> {{ t('add_event') }}
+              </button>
+            </div>
+
+            <div class="space-y-3 max-h-[400px] overflow-y-auto">
+              <div v-for="evt in selectedDateEvents" :key="evt.id" class="p-3 bg-slate-950 border border-indigo-500/30 rounded-xl space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] font-bold bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded">
+                    <i class="fa-regular fa-clock"></i> {{ evt.time || t('all_day') }}
+                  </span>
+                  <button @click="deleteEvent(evt.id)" class="px-2 py-1 text-rose-400 hover:text-rose-300 bg-rose-500/10 rounded-lg text-[10px] flex items-center gap-1">
+                    <i class="fa-solid fa-trash"></i> {{ t('delete') }}
+                  </button>
+                </div>
+                <p class="font-semibold text-xs text-white">{{ evt.title }}</p>
+                <p v-if="evt.desc" class="text-[11px] text-slate-400">{{ evt.desc }}</p>
+              </div>
+
+              <div v-for="task in selectedDateTasks" :key="task.id" class="p-3 bg-slate-950 border border-amber-500/30 rounded-xl space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] font-bold bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded">
+                    {{ t('task_due') }}
+                  </span>
+                  <span :class="getPriorityBadgeClass(task.priority)" class="text-[10px] px-1.5 py-0.5 rounded font-bold">
+                    {{ getPriorityText(task.priority) }}
+                  </span>
+                </div>
+                <p class="font-semibold text-xs text-white" :class="{'line-through text-slate-500': task.completed}">
+                  {{ task.title }}
+                </p>
+              </div>
+
+              <p v-if="selectedDateEvents.length === 0 && selectedDateTasks.length === 0" class="text-xs text-slate-500 italic text-center py-8">
+                {{ t('no_events_or_tasks') }}
+              </p>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- MODUL E: SANDARAN & TETAPAN -->
+      <section v-if="activeTab === 'sandaran'" class="max-w-3xl mx-auto space-y-6">
+        <div class="bg-gradient-to-br from-indigo-900/40 to-slate-900 border border-indigo-500/30 rounded-2xl p-6 space-y-3 shadow-xl">
+          <div class="flex items-center gap-3">
+            <i class="fa-solid fa-mobile-screen-button text-3xl text-indigo-400"></i>
+            <div>
+              <h3 class="font-bold text-base text-white">{{ t('pwa_title') }}</h3>
+              <p class="text-xs text-slate-300">{{ t('pwa_desc') }}</p>
+            </div>
+          </div>
+          <div class="bg-slate-950/60 p-4 rounded-xl text-xs text-slate-300 space-y-2 border border-slate-800">
+            <p><strong class="text-indigo-400">iPhone / iPad (Safari):</strong> {{ t('pwa_ios') }}</p>
+            <p><strong class="text-indigo-400">Android (Chrome):</strong> {{ t('pwa_android') }}</p>
+          </div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6">
+          <h3 class="font-bold text-lg text-white border-b border-slate-800 pb-3 flex items-center gap-2">
+            <i class="fa-solid fa-database text-indigo-400"></i> {{ t('backup_title') }}
+          </h3>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="p-4 bg-slate-950 border border-slate-800 rounded-xl space-y-3">
+              <i class="fa-solid fa-file-arrow-down text-2xl text-emerald-400"></i>
+              <h4 class="font-semibold text-sm text-white">{{ t('export_json') }}</h4>
+              <p class="text-xs text-slate-400">{{ t('export_desc') }}</p>
+              <button @click="exportDataJSON" class="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-xl transition-all">
+                {{ t('export_data') }}
+              </button>
+            </div>
+
+            <div class="p-4 bg-slate-950 border border-slate-800 rounded-xl space-y-3">
+              <i class="fa-solid fa-file-arrow-up text-2xl text-indigo-400"></i>
+              <h4 class="font-semibold text-sm text-white">{{ t('import_json') }}</h4>
+              <p class="text-xs text-slate-400">{{ t('import_desc') }}</p>
+              <label class="block w-full text-center py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs rounded-xl cursor-pointer transition-all">
+                {{ t('choose_json') }}
+                <input type="file" accept=".json" @change="importDataJSON" class="hidden">
+              </label>
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-slate-800 flex items-center justify-between">
+            <div>
+              <h4 class="font-semibold text-sm text-rose-400">{{ t('clear_all') }}</h4>
+              <p class="text-xs text-slate-400">{{ t('clear_desc') }}</p>
+            </div>
+            <button @click="resetAllData" class="px-4 py-2 bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/30 text-xs font-semibold rounded-xl transition-all">
+              {{ t('reset') }}
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- MODAL-MODAL INTERAKTIF -->
+
+    <!-- Modal Pemotong Gambar (Crop Modal) -->
+    <div v-if="showCropModal" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-lg p-5 sm:p-6 space-y-4 shadow-2xl flex flex-col max-h-[90vh]">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <h3 class="font-bold text-base text-white flex items-center gap-2">
+            <i class="fa-solid fa-crop-simple text-indigo-400"></i> {{ t('crop_title') }}
+          </h3>
+          <button @click="closeCropModal" class="text-slate-400 hover:text-rose-400 text-sm">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <div class="flex-1 min-h-[250px] max-h-[50vh] bg-slate-950 rounded-2xl overflow-hidden flex items-center justify-center p-2 border border-slate-800">
+          <img :src="rawImageSrc" ref="cropImageRef" @load="initCropper" alt="Pratonton Gambar" class="max-w-full block">
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950/70 p-3 rounded-2xl border border-slate-800/80 text-xs text-slate-300">
+          <div class="flex items-center gap-1.5">
+            <button @click="rotateCropper(-90)" class="p-2 bg-slate-800 hover:bg-slate-700 rounded-xl transition-all" title="Rotate Left">
+              <i class="fa-solid fa-rotate-left"></i>
+            </button>
+            <button @click="rotateCropper(90)" class="p-2 bg-slate-800 hover:bg-slate-700 rounded-xl transition-all" title="Rotate Right">
+              <i class="fa-solid fa-rotate-right"></i>
+            </button>
+            <button @click="zoomCropper(0.1)" class="p-2 bg-slate-800 hover:bg-slate-700 rounded-xl transition-all" title="Zoom In">
+              <i class="fa-solid fa-magnifying-glass-plus"></i>
+            </button>
+            <button @click="zoomCropper(-0.1)" class="p-2 bg-slate-800 hover:bg-slate-700 rounded-xl transition-all" title="Zoom Out">
+              <i class="fa-solid fa-magnifying-glass-minus"></i>
+            </button>
+            <button @click="resetCropper" class="p-2 bg-slate-800 hover:bg-slate-700 rounded-xl transition-all" title="Reset">
+              <i class="fa-solid fa-arrows-rotate"></i>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1">
+            <button @click="setAspectRatio(1)" class="px-2.5 py-1.5 bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 border border-indigo-500/30 rounded-xl font-medium transition-all">
+              1:1
+            </button>
+            <button @click="setAspectRatio(NaN)" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl font-medium transition-all">
+              {{ t('free') }}
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1 border-t border-slate-800">
+          <button @click="closeCropModal" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition-all">
+            {{ t('cancel') }}
+          </button>
+          <button @click="applyCrop" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow-lg shadow-indigo-600/30 transition-all flex items-center gap-2">
+            <i class="fa-solid fa-check"></i> {{ t('crop_save') }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Sunting Profil -->
+    <div v-if="showEditProfileModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-2xl">
+        <h3 class="font-bold text-lg text-white">{{ t('edit_profile') }}</h3>
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block text-slate-400 mb-1">{{ t('avatar_label') }}</label>
+            <div class="flex gap-2 items-center">
+              <input v-model="profile.avatar" type="text" placeholder="URL Gambar..." class="flex-1 bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500">
+              <button @click="triggerAvatarSelect" type="button" class="px-3.5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-semibold cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-md transition-all">
+                <i class="fa-solid fa-crop-simple"></i> {{ t('choose_crop') }}
+              </button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">{{ t('full_name') }}</label>
+            <input v-model="profile.name" type="text" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">{{ t('job_title') }}</label>
+            <input v-model="profile.title" type="text" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">{{ t('bio') }}</label>
+            <textarea v-model="profile.bio" rows="3" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500"></textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-slate-400 mb-1">WhatsApp</label>
+              <input v-model="profile.whatsapp" type="text" placeholder="60123456789" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500">
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">{{ t('email') }}</label>
+              <input v-model="profile.email" type="email" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500">
+            </div>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">{{ t('location') }}</label>
+            <input v-model="profile.location" type="text" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500">
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button @click="showEditProfileModal = false" class="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl text-xs font-semibold">{{ t('cancel') }}</button>
+          <button @click="saveProfile" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-semibold">{{ t('save') }}</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Add/Edit Experience -->
+    <div v-if="showExpModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+        <h3 class="font-bold text-lg text-white">{{ isEditExp ? t('edit_exp_title') : t('add_exp_title') }}</h3>
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block text-slate-400 mb-1">{{ t('year_label') }}</label>
+            <input v-model="expForm.year" type="text" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">{{ t('exp_position_label') }}</label>
+            <input v-model="expForm.title" type="text" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">{{ t('company_label') }}</label>
+            <input v-model="expForm.company" type="text" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">{{ t('desc_label') }}</label>
+            <textarea v-model="expForm.desc" rows="2" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500"></textarea>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button @click="showExpModal = false" class="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl text-xs font-semibold">{{ t('cancel') }}</button>
+          <button @click="saveExp" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-semibold">{{ t('save') }}</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Add/Edit Website -->
+    <div v-if="showWebModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+        <h3 class="font-bold text-lg text-white">{{ isEditWeb ? t('edit_web_title') : t('add_web_title') }}</h3>
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block text-slate-400 mb-1">{{ t('web_name_label') }}</label>
+            <input v-model="webForm.name" type="text" placeholder="e.g. Portfolio Peribadi" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500">
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">{{ t('web_url_label') }}</label>
+            <input v-model="webForm.url" type="text" placeholder="https://..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500">
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-slate-400 mb-1">{{ t('category_label') }}</label>
+              <input v-model="webForm.category" type="text" placeholder="e.g. Portfolio, Client" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500">
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">{{ t('status_label') }}</label>
+              <select v-model="webForm.status" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500">
+                <option value="Live">Live</option>
+                <option value="Dalam Pembinaan">{{ t('in_dev') }}</option>
+                <option value="Penyelenggaraan">{{ t('maintenance') }}</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">{{ t('notes_label') }}</label>
+            <textarea v-model="webForm.notes" rows="2" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500"></textarea>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button @click="showWebModal = false" class="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl text-xs font-semibold">{{ t('cancel') }}</button>
+          <button @click="saveWeb" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-semibold">{{ t('save') }}</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Add/Edit Task -->
+    <div v-if="showTaskModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+        <h3 class="font-bold text-lg text-white">{{ isEditTask ? t('edit_task_title') : t('add_task_title') }}</h3>
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block text-slate-400 mb-1">{{ t('task_title_label') }}</label>
+            <input v-model="taskForm.title" type="text" placeholder="e.g. Kemas kini reka bentuk utama" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500">
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-slate-400 mb-1">{{ t('due_date') }}</label>
+              <input v-model="taskForm.dueDate" type="date" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500">
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">{{ t('priority_label') }}</label>
+              <select v-model="taskForm.priority" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500">
+                <option value="Tinggi">{{ t('priority_high') }}</option>
+                <option value="Sederhana">{{ t('priority_med') }}</option>
+                <option value="Rendah">{{ t('priority_low') }}</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">{{ t('link_web_label') }}</label>
+            <select v-model="taskForm.websiteId" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500">
+              <option value="">-- {{ t('no_web_link') }} --</option>
+              <option v-for="site in websites" :key="site.id" :value="site.id">{{ site.name }}</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button @click="showTaskModal = false" class="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl text-xs font-semibold">{{ t('cancel') }}</button>
+          <button @click="saveTask" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-semibold">{{ t('save') }}</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Add Event -->
+    <div v-if="showEventModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
+        <h3 class="font-bold text-lg text-white">{{ t('add_event') }}</h3>
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block text-slate-400 mb-1">{{ t('event_title_label') }}</label>
+            <input v-model="eventForm.title" type="text" placeholder="e.g. Mesyuarat Projek Klien" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500">
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-slate-400 mb-1">{{ t('date_label') }}</label>
+              <input v-model="eventForm.date" type="date" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500">
+            </div>
+            <div>
+              <label class="block text-slate-400 mb-1">{{ t('time_label') }}</label>
+              <input v-model="eventForm.time" type="time" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500">
+            </div>
+          </div>
+          <div>
+            <label class="block text-slate-400 mb-1">{{ t('notes_label') }}</label>
+            <textarea v-model="eventForm.desc" rows="2" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-white focus:outline-none focus:border-indigo-500"></textarea>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button @click="showEventModal = false" class="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl text-xs font-semibold">{{ t('cancel') }}</button>
+          <button @click="saveEvent" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-semibold">{{ t('save') }}</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Vue App Logic -->
+  <script>
+    const { createApp, ref, computed, onMounted, watch, nextTick } = Vue;
+
+    createApp({
+      setup() {
+        const activeTab = ref('profil');
+        const avatarFileInput = ref(null);
+
+        // --- SISTEM DWI-BAHASA (TRANSLATIONS) ---
+        const currentLang = ref(localStorage.getItem('madi_lang') || 'ms');
+
+        const translations = {
+          ms: {
+            app_subtitle: 'Pengurus Website & Tugas',
+            nav_profil: 'Profil & CV',
+            nav_websites: 'Pengurus Website',
+            nav_tasks: 'Pengurus Tugasan',
+            nav_calendar: 'Kalendar',
+            nav_settings: 'Tetapan & Sandaran',
+            short_profil: 'Profil',
+            short_websites: 'Website',
+            short_tasks: 'Tugasan',
+            short_calendar: 'Kalendar',
+            notification_title: 'Semak & Hantar Peringatan Notifikasi',
+            edit_profile: 'Sunting Profil',
+            email: 'E-mel',
+            top_websites: 'Website Live Utama',
+            view_all: 'Lihat Semua',
+            urgent_tasks: 'Tugasan Keutamaan Segera',
+            no_live_websites: 'Tiada laman web berstatus \'Live\' ditemui.',
+            no_urgent_tasks: 'Tiada tugasan mendesak yang belum selesai.',
+            digital_skills: 'Kemahiran Digital',
+            upload_skills: 'Muat naik fail .txt atau .json kemahiran',
+            add_skill_placeholder: 'Tambah kemahiran...',
+            add: 'Tambah',
+            no_skills: 'Belum ada kemahiran direkodkan.',
+            experience_title: 'Rekod Pengalaman & Pensijilan',
+            add_record: 'Tambah Rekod',
+            edit: 'Sunting',
+            delete: 'Padam',
+            open: 'Buka',
+            no_exp: 'Tiada rekod pengalaman dimasukkan lagi.',
+            search_web_placeholder: 'Cari nama atau URL website...',
+            all_status: 'Semua Status',
+            in_dev: 'Dalam Pembinaan',
+            maintenance: 'Penyelenggaraan',
+            add_web_btn: 'Tambah Rekod Website',
+            tasks_count: 'Tugas',
+            no_notes: 'Tiada nota tambahan.',
+            no_websites_found: 'Tiada laman web ditemui mengikut carian anda.',
+            all: 'Semua',
+            pending: 'Belum Selesai',
+            completed: 'Selesai',
+            add_task_btn: 'Tambah Rekod Tugasan',
+            due_date: 'Tarikh Akhir',
+            priority_high: 'Tinggi',
+            priority_med: 'Sederhana',
+            priority_low: 'Rendah',
+            no_tasks: 'Tiada tugasan direkodkan.',
+            today: 'Hari Ini',
+            agenda: 'Agenda Tarikh',
+            add_event: 'Tambah Acara',
+            all_day: 'Sepanjang Hari',
+            task_due: 'Tugasan Tamat',
+            no_events_or_tasks: 'Tiada acara atau tugasan pada tarikh ini.',
+            events_count: 'Acara',
+            pwa_title: 'Pasang Sebagai Aplikasi Mobil (PWA)',
+            pwa_desc: 'Akses pantas dari Skrin Utama telefon/iPad anda tanpa perlu muat turun aplikasi berasingan.',
+            pwa_ios: 'Tekan ikon \'Kongsi\' (Share) & pilih \'Add to Home Screen\'.',
+            pwa_android: 'Tekan menu 3 titik & pilih \'Add to Home Screen\' / \'Install App\'.',
+            backup_title: 'Sandaran & Pemulihan Data',
+            export_json: 'Muat Turun Sandaran (.json)',
+            export_desc: 'Simpan semua maklumat profil, website, tugasan, dan acara anda ke dalam satu fail.',
+            export_data: 'Eksport Data',
+            import_json: 'Muat Naik Sandaran (.json)',
+            import_desc: 'Pulihkan maklumat dari fail .json yang pernah dimuat turun sebelum ini.',
+            choose_json: 'Pilih Fail JSON',
+            clear_all: 'Padam Semua Data',
+            clear_desc: 'Memadamkan storan tempatan dan menetapkan semula aplikasi.',
+            reset: 'Reset Data',
+            crop_title: 'Potong Gambar Profil',
+            free: 'Bebas',
+            cancel: 'Batal',
+            save: 'Simpan',
+            crop_save: 'Potong & Simpan Gambar',
+            avatar_label: 'Gambar Profil (Muat naik & potong dari peranti)',
+            choose_crop: 'Pilih & Potong',
+            full_name: 'Nama Penuh',
+            job_title: 'Jawatan / Gelaran',
+            bio: 'Bio / Penerangan Ringkas',
+            location: 'Lokasi',
+            edit_exp_title: 'Kemas Kini Pengalaman',
+            add_exp_title: 'Tambah Pengalaman Baharu',
+            year_label: 'Tahun / Tempoh (Contoh: 2022 - Kini)',
+            exp_position_label: 'Jawatan / Sijil / Anugerah',
+            company_label: 'Syarikat / Organisasi',
+            desc_label: 'Penerangan Ringkas',
+            edit_web_title: 'Kemas Kini Website',
+            add_web_title: 'Tambah Website Baharu',
+            web_name_label: 'Nama Website / Projek',
+            web_url_label: 'Pautan URL',
+            category_label: 'Kategori',
+            status_label: 'Status',
+            notes_label: 'Nota Tambahan',
+            edit_task_title: 'Kemas Kini Tugasan',
+            add_task_title: 'Tambah Tugasan Baharu',
+            task_title_label: 'Tajuk Tugasan',
+            priority_label: 'Keutamaan',
+            link_web_label: 'Pautkan ke Laman Web (Pilihan)',
+            no_web_link: 'Tugas Umum (Tiada Pautan Web)',
+            event_title_label: 'Tajuk Acara',
+            date_label: 'Tarikh',
+            time_label: 'Masa (Pilihan)',
+            confirm_delete_web: 'Adakah anda pasti mahu memadam rekod website ini?',
+            confirm_delete_task: 'Adakah anda pasti mahu memadam tugasan ini?',
+            confirm_delete_exp: 'Adakah anda pasti mahu memadam rekod pengalaman ini?',
+            confirm_delete_event: 'Adakah anda pasti mahu memadam acara ini?',
+            confirm_reset_all: 'Adakah anda pasti mahu memadam semua data?'
+          },
+          en: {
+            app_subtitle: 'Website & Task Manager',
+            nav_profil: 'Profile & CV',
+            nav_websites: 'Website Manager',
+            nav_tasks: 'Task Manager',
+            nav_calendar: 'Calendar',
+            nav_settings: 'Settings & Backup',
+            short_profil: 'Profile',
+            short_websites: 'Websites',
+            short_tasks: 'Tasks',
+            short_calendar: 'Calendar',
+            notification_title: 'Check & Send Push Notifications',
+            edit_profile: 'Edit Profile',
+            email: 'Email',
+            top_websites: 'Top Live Websites',
+            view_all: 'View All',
+            urgent_tasks: 'Urgent Priority Tasks',
+            no_live_websites: 'No \'Live\' websites found.',
+            no_urgent_tasks: 'No pending urgent tasks.',
+            digital_skills: 'Digital Skills',
+            upload_skills: 'Upload .txt or .json skills file',
+            add_skill_placeholder: 'Add a skill...',
+            add: 'Add',
+            no_skills: 'No skills recorded yet.',
+            experience_title: 'Experience & Certifications',
+            add_record: 'Add Record',
+            edit: 'Edit',
+            delete: 'Delete',
+            open: 'Open',
+            no_exp: 'No experience records added yet.',
+            search_web_placeholder: 'Search website name or URL...',
+            all_status: 'All Status',
+            in_dev: 'In Development',
+            maintenance: 'Maintenance',
+            add_web_btn: 'Add Website Record',
+            tasks_count: 'Tasks',
+            no_notes: 'No additional notes.',
+            no_websites_found: 'No websites found matching your search.',
+            all: 'All',
+            pending: 'Pending',
+            completed: 'Completed',
+            add_task_btn: 'Add Task Record',
+            due_date: 'Due Date',
+            priority_high: 'High',
+            priority_med: 'Medium',
+            priority_low: 'Low',
+            no_tasks: 'No tasks recorded.',
+            today: 'Today',
+            agenda: 'Date Agenda',
+            add_event: 'Add Event',
+            all_day: 'All Day',
+            task_due: 'Task Due',
+            no_events_or_tasks: 'No events or tasks on this date.',
+            events_count: 'Events',
+            pwa_title: 'Install as Mobile App (PWA)',
+            pwa_desc: 'Fast access directly from your iPad / iPhone home screen.',
+            pwa_ios: 'Tap \'Share\' icon & select \'Add to Home Screen\'.',
+            pwa_android: 'Tap 3-dots menu & select \'Add to Home Screen\' / \'Install App\'.',
+            backup_title: 'Data Backup & Restore',
+            export_json: 'Download Backup (.json)',
+            export_desc: 'Save all your profile, website, task, and event data into a single file.',
+            export_data: 'Export Data',
+            import_json: 'Upload Backup (.json)',
+            import_desc: 'Restore data from a previously downloaded .json backup file.',
+            choose_json: 'Choose JSON File',
+            clear_all: 'Reset All Data',
+            clear_desc: 'Clear local storage and reset app to default state.',
+            reset: 'Reset Data',
+            crop_title: 'Crop Profile Picture',
+            free: 'Free',
+            cancel: 'Cancel',
+            save: 'Save',
+            crop_save: 'Crop & Save Image',
+            avatar_label: 'Profile Picture (Upload & crop from device)',
+            choose_crop: 'Choose & Crop',
+            full_name: 'Full Name',
+            job_title: 'Job Title / Position',
+            bio: 'Bio / Short Summary',
+            location: 'Location',
+            edit_exp_title: 'Update Experience',
+            add_exp_title: 'Add New Experience',
+            year_label: 'Year / Period (e.g., 2022 - Present)',
+            exp_position_label: 'Position / Certificate / Award',
+            company_label: 'Company / Organization',
+            desc_label: 'Short Description',
+            edit_web_title: 'Update Website',
+            add_web_title: 'Add New Website',
+            web_name_label: 'Website / Project Name',
+            web_url_label: 'URL Link',
+            category_label: 'Category',
+            status_label: 'Status',
+            notes_label: 'Additional Notes',
+            edit_task_title: 'Update Task',
+            add_task_title: 'Add New Task',
+            task_title_label: 'Task Title',
+            priority_label: 'Priority',
+            link_web_label: 'Link to Website (Optional)',
+            no_web_link: 'General Task (No Web Link)',
+            event_title_label: 'Event Title',
+            date_label: 'Date',
+            time_label: 'Time (Optional)',
+            confirm_delete_web: 'Are you sure you want to delete this website record?',
+            confirm_delete_task: 'Are you sure you want to delete this task?',
+            confirm_delete_exp: 'Are you sure you want to delete this experience record?',
+            confirm_delete_event: 'Are you sure you want to delete this event?',
+            confirm_reset_all: 'Are you sure you want to delete all data?'
+          }
+        };
+
+        const t = (key) => {
+          return translations[currentLang.value]?.[key] || translations['ms']?.[key] || key;
+        };
+
+        const toggleLanguage = () => {
+          currentLang.value = currentLang.value === 'ms' ? 'en' : 'ms';
+          localStorage.setItem('madi_lang', currentLang.value);
+          triggerToast(
+            currentLang.value === 'ms' ? 'Bahasa Ditukar' : 'Language Switched',
+            currentLang.value === 'ms' ? 'Aplikasi kini dalam Bahasa Melayu.' : 'App is now in English.',
+            'success'
+          );
+        };
+
+        // Navigasi
+        const navItems = [
+          { id: 'profil', langKey: 'nav_profil', shortLangKey: 'short_profil', icon: 'fa-solid fa-id-card' },
+          { id: 'websites', langKey: 'nav_websites', shortLangKey: 'short_websites', icon: 'fa-solid fa-globe' },
+          { id: 'tasks', langKey: 'nav_tasks', shortLangKey: 'short_tasks', icon: 'fa-solid fa-list-check' },
+          { id: 'calendar', langKey: 'nav_calendar', shortLangKey: 'short_calendar', icon: 'fa-solid fa-calendar' }
+        ];
+
+        // Toast Notifikasi UI
+        const toast = ref({ show: false, title: '', message: '', type: 'info' });
+        const triggerToast = (title, message, type = 'info') => {
+          toast.value = { show: true, title, message, type };
+          setTimeout(() => { toast.value.show = false; }, 3500);
+        };
+
+        // --- DATA DEFAULTS IKMA MADIHAH ---
+        const defaultProfile = {
+          name: 'IKMAL MADIHAH',
+          title: 'Pengurus Laman Web & Pereka UI/UX',
+          bio: 'Pengembang web & pengurus projek peribadi yang berdedikasi dalam mereka bentuk dan mengurus sistem laman web yang moden, kemas, dan efisien.',
+          avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400&auto=format&fit=crop&q=80',
+          whatsapp: '60123456789',
+          email: 'ikmal.madihah@example.com',
+          location: 'Kuala Lumpur, Malaysia'
+        };
+
+        const defaultSkills = ['HTML5 / CSS3', 'Tailwind CSS', 'Vue.js 3', 'JavaScript (ES6+)', 'Pengurusan Laman Web', 'Reka Bentuk UI/UX'];
+
+        const defaultExperiences = [
+          { id: 1, year: '2023 - Kini', title: 'Pereka Web & Pengurus Laman Web', company: 'Madi Digital', desc: 'Merekabentuk & membina portal klien, landing page, dan sistem pengurusan tugasan web.' },
+          { id: 2, year: '2021 - 2023', title: 'UI/UX Developer', company: 'Creative Studio', desc: 'Bertanggungjawab membangunkan antaramuka laman web interaktif.' }
+        ];
+
+        const defaultWebsites = [
+          { id: 'web-1', name: 'Portfolio Peribadi', url: 'https://ikmalmadihah.dev', category: 'Portfolio', status: 'Live', notes: 'Laman web rasmi untuk profil dan perkhidmatan.' },
+          { id: 'web-2', name: 'Kedai Baju Online', url: 'https://kedaibaju.example.com', category: 'Klien', status: 'Dalam Pembinaan', notes: 'Sistem kedai e-dagang mengandungi Payment Gateway.' },
+          { id: 'web-3', name: 'Blog Teknologi', url: 'https://techblog.example.com', category: 'Blog', status: 'Live', notes: 'Perkongsian artikel dan tutorial pengaturcaraan.' }
+        ];
+
+        const todayStr = new Date().toISOString().split('T')[0];
+
+        const defaultTasks = [
+          { id: 'task-1', title: 'Muat naik gambar profil rasmi baharu', dueDate: todayStr, priority: 'Tinggi', websiteId: 'web-1', completed: false },
+          { id: 'task-2', title: 'Kemas kini sijil SSL laman web', dueDate: todayStr, priority: 'Sederhana', websiteId: 'web-1', completed: true },
+          { id: 'task-3', title: 'Optimasi kelajuan imej banner', dueDate: '2026-08-30', priority: 'Rendah', websiteId: 'web-3', completed: false }
+        ];
+
+        const defaultEvents = [
+          { id: 'evt-1', title: 'Perbincangan Reka Bentuk Laman Web', date: todayStr, time: '10:00', desc: 'Perbincangan mengenai struktur kandungan dan susun atur.' }
+        ];
+
+        // Storage load
+        const loadInitialData = (key, fallback) => {
+          const saved = localStorage.getItem(key);
+          return saved ? JSON.parse(saved) : fallback;
+        };
+
+        const profile = ref(loadInitialData('madi_profile', defaultProfile));
+        const skills = ref(loadInitialData('madi_skills', defaultSkills));
+        const experiences = ref(loadInitialData('madi_experiences', defaultExperiences));
+        const websites = ref(loadInitialData('madi_websites', defaultWebsites));
+        const tasks = ref(loadInitialData('madi_tasks', defaultTasks));
+        const events = ref(loadInitialData('madi_events', defaultEvents));
+
+        // Auto Save to LocalStorage
+        watch(profile, (val) => localStorage.setItem('madi_profile', JSON.stringify(val)), { deep: true });
+        watch(skills, (val) => localStorage.setItem('madi_skills', JSON.stringify(val)), { deep: true });
+        watch(experiences, (val) => localStorage.setItem('madi_experiences', JSON.stringify(val)), { deep: true });
+        watch(websites, (val) => localStorage.setItem('madi_websites', JSON.stringify(val)), { deep: true });
+        watch(tasks, (val) => localStorage.setItem('madi_tasks', JSON.stringify(val)), { deep: true });
+        watch(events, (val) => localStorage.setItem('madi_events', JSON.stringify(val)), { deep: true });
+
+        // --- COMPUTED WIDGETS ---
+        const topLiveWebsites = computed(() => {
+          return websites.value.filter(s => s.status === 'Live').slice(0, 3);
+        });
+
+        const topUrgentTasks = computed(() => {
+          return tasks.value
+            .filter(t => !t.completed)
+            .sort((a, b) => (a.priority === 'Tinggi' ? -1 : 1))
+            .slice(0, 3);
+        });
+
+        const sortedExperiences = computed(() => {
+          return [...experiences.value].reverse();
+        });
+
+        // --- CROPPER / ALAT PEMOTONG GAMBAR ---
+        const showCropModal = ref(false);
+        const rawImageSrc = ref('');
+        const cropImageRef = ref(null);
+        let cropperInstance = null;
+
+        const triggerAvatarSelect = () => {
+          if (avatarFileInput.value) {
+            avatarFileInput.value.value = '';
+            avatarFileInput.value.click();
+          }
+        };
+
+        const handleAvatarUpload = (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            rawImageSrc.value = event.target.result;
+            showCropModal.value = true;
+          };
+          reader.readAsDataURL(file);
+        };
+
+        const initCropper = () => {
+          nextTick(() => {
+            if (cropperInstance) {
+              cropperInstance.destroy();
+              cropperInstance = null;
+            }
+            if (cropImageRef.value) {
+              cropperInstance = new Cropper(cropImageRef.value, {
+                aspectRatio: 1,
+                viewMode: 1,
+                autoCropArea: 0.9,
+                background: false,
+                responsive: true,
+                guides: true,
+                center: true,
+                highlight: true,
+                cropBoxMovable: true,
+                cropBoxResizable: true,
+                toggleDragModeOnDblclick: false
+              });
+            }
+          });
+        };
+
+        const rotateCropper = (degree) => {
+          if (cropperInstance) cropperInstance.rotate(degree);
+        };
+
+        const zoomCropper = (ratio) => {
+          if (cropperInstance) cropperInstance.zoom(ratio);
+        };
+
+        const resetCropper = () => {
+          if (cropperInstance) cropperInstance.reset();
+        };
+
+        const setAspectRatio = (ratio) => {
+          if (cropperInstance) cropperInstance.setAspectRatio(ratio);
+        };
+
+        const applyCrop = () => {
+          if (cropperInstance) {
+            const canvas = cropperInstance.getCroppedCanvas({
+              width: 400,
+              height: 400,
+              imageSmoothingEnabled: true,
+              imageSmoothingQuality: 'high',
+            });
+            if (canvas) {
+              const croppedDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+              profile.value.avatar = croppedDataUrl;
+              triggerToast('Sukses / Success', currentLang.value === 'ms' ? 'Gambar telah dipotong.' : 'Image cropped successfully.', 'success');
+            }
+          }
+          closeCropModal();
+        };
+
+        const closeCropModal = () => {
+          if (cropperInstance) {
+            cropperInstance.destroy();
+            cropperInstance = null;
+          }
+          showCropModal.value = false;
+          rawImageSrc.value = '';
+        };
+
+        // Modal Edit Profile
+        const showEditProfileModal = ref(false);
+        const saveProfile = () => {
+          showEditProfileModal.value = false;
+          triggerToast('Berjaya / Success', currentLang.value === 'ms' ? 'Profil Ikmal Madihah telah dikemas kini.' : 'Profile updated successfully.', 'success');
+        };
+
+        // Skills Management
+        const newSkillInput = ref('');
+        const addSkill = () => {
+          if (newSkillInput.value.trim()) {
+            skills.value.push(newSkillInput.value.trim());
+            newSkillInput.value = '';
+            triggerToast('Kemahiran Ditambah', currentLang.value === 'ms' ? 'Kemahiran berjaya ditambah.' : 'Skill added successfully.', 'success');
+          }
+        };
+        const removeSkill = (index) => {
+          skills.value.splice(index, 1);
+        };
+        const handleSkillsUpload = (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            try {
+              const content = event.target.result;
+              if (file.name.endsWith('.json')) {
+                const parsed = JSON.parse(content);
+                if (Array.isArray(parsed)) skills.value = [...new Set([...skills.value, ...parsed])];
+              } else {
+                const lines = content.split('\n').map(l => l.trim()).filter(Boolean);
+                skills.value = [...new Set([...skills.value, ...lines])];
+              }
+              triggerToast('Fail Dimuat Naik', currentLang.value === 'ms' ? 'Kemahiran baharu berjaya diimport.' : 'Skills imported successfully.', 'success');
+            } catch (err) {
+              triggerToast('Ralat / Error', currentLang.value === 'ms' ? 'Format fail tidak sah.' : 'Invalid file format.', 'info');
+            }
+          };
+          reader.readAsText(file);
+        };
+
+        // Experience Management
+        const showExpModal = ref(false);
+        const isEditExp = ref(false);
+        const expForm = ref({ id: null, year: '', title: '', company: '', desc: '' });
+
+        const openAddExpModal = () => {
+          isEditExp.value = false;
+          expForm.value = { id: Date.now(), year: '', title: '', company: '', desc: '' };
+          showExpModal.value = true;
+        };
+        const editExp = (item) => {
+          isEditExp.value = true;
+          expForm.value = { ...item };
+          showExpModal.value = true;
+        };
+        const saveExp = () => {
+          if (!expForm.value.title) return;
+          if (isEditExp.value) {
+            const idx = experiences.value.findIndex(e => e.id === expForm.value.id);
+            if (idx !== -1) experiences.value[idx] = { ...expForm.value };
+          } else {
+            experiences.value.push({ ...expForm.value });
+          }
+          showExpModal.value = false;
+          triggerToast('Disimpan / Saved', currentLang.value === 'ms' ? 'Pengalaman berjaya dikemas kini.' : 'Experience updated successfully.', 'success');
+        };
+        const deleteExp = (id) => {
+          if (confirm(t('confirm_delete_exp'))) {
+            experiences.value = experiences.value.filter(e => e.id !== id);
+          }
+        };
+
+        // Website Management
+        const webSearchQuery = ref('');
+        const webStatusFilter = ref('Semua');
+        const showWebModal = ref(false);
+        const isEditWeb = ref(false);
+        const webForm = ref({ id: null, name: '', url: '', category: 'Portfolio', status: 'Live', notes: '' });
+
+        const filteredWebsites = computed(() => {
+          return websites.value.filter(w => {
+            const matchSearch = w.name.toLowerCase().includes(webSearchQuery.value.toLowerCase()) || w.url.toLowerCase().includes(webSearchQuery.value.toLowerCase());
+            const matchStatus = webStatusFilter.value === 'Semua' || w.status === webStatusFilter.value;
+            return matchSearch && matchStatus;
+          });
+        });
+
+        const openAddWebModal = () => {
+          isEditWeb.value = false;
+          webForm.value = { id: 'web-' + Date.now(), name: '', url: 'https://', category: 'Portfolio', status: 'Live', notes: '' };
+          showWebModal.value = true;
+        };
+        const editWeb = (site) => {
+          isEditWeb.value = true;
+          webForm.value = { ...site };
+          showWebModal.value = true;
+        };
+        const saveWeb = () => {
+          if (!webForm.value.name) return;
+          if (isEditWeb.value) {
+            const idx = websites.value.findIndex(w => w.id === webForm.value.id);
+            if (idx !== -1) websites.value[idx] = { ...webForm.value };
+          } else {
+            websites.value.push({ ...webForm.value });
+          }
+          showWebModal.value = false;
+          triggerToast('Disimpan / Saved', currentLang.value === 'ms' ? 'Website berjaya disimpan.' : 'Website saved successfully.', 'success');
+        };
+        const deleteWeb = (id) => {
+          if (confirm(t('confirm_delete_web'))) {
+            websites.value = websites.value.filter(w => w.id !== id);
+          }
+        };
+        const getTasksCountForWebsite = (webId) => {
+          return tasks.value.filter(t => t.websiteId === webId).length;
+        };
+        const getWebStatusClass = (status) => {
+          if (status === 'Live') return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
+          if (status === 'Dalam Pembinaan') return 'bg-amber-500/10 text-amber-400 border-amber-500/30';
+          return 'bg-rose-500/10 text-rose-400 border-rose-500/30';
+        };
+        const getStatusText = (status) => {
+          if (status === 'Dalam Pembinaan') return t('in_dev');
+          if (status === 'Penyelenggaraan') return t('maintenance');
+          return status;
+        };
+
+        // Task Management
+        const taskTabFilter = ref('Semua');
+        const showTaskModal = ref(false);
+        const isEditTask = ref(false);
+        const taskForm = ref({ id: null, title: '', dueDate: todayStr, priority: 'Sederhana', websiteId: '', completed: false });
+
+        const pendingTasksCount = computed(() => tasks.value.filter(t => !t.completed).length);
+        const completedTasksCount = computed(() => tasks.value.filter(t => t.completed).length);
+
+        const filteredTasks = computed(() => {
+          return tasks.value.filter(t => {
+            if (taskTabFilter.value === 'Belum Selesai') return !t.completed;
+            if (taskTabFilter.value === 'Selesai') return t.completed;
+            return true;
+          });
+        });
+
+        const openAddTaskModal = () => {
+          isEditTask.value = false;
+          taskForm.value = { id: 'task-' + Date.now(), title: '', dueDate: todayStr, priority: 'Sederhana', websiteId: '', completed: false };
+          showTaskModal.value = true;
+        };
+        const editTask = (task) => {
+          isEditTask.value = true;
+          taskForm.value = { ...task };
+          showTaskModal.value = true;
+        };
+        const saveTask = () => {
+          if (!taskForm.value.title) return;
+          if (isEditTask.value) {
+            const idx = tasks.value.findIndex(t => t.id === taskForm.value.id);
+            if (idx !== -1) tasks.value[idx] = { ...taskForm.value };
+          } else {
+            tasks.value.push({ ...taskForm.value });
+          }
+          showTaskModal.value = false;
+          triggerToast('Disimpan / Saved', currentLang.value === 'ms' ? 'Tugasan berjaya disimpan.' : 'Task saved successfully.', 'success');
+        };
+        const toggleTaskComplete = (id) => {
+          const task = tasks.value.find(t => t.id === id);
+          if (task) task.completed = !task.completed;
+        };
+        const deleteTask = (id) => {
+          if (confirm(t('confirm_delete_task'))) {
+            tasks.value = tasks.value.filter(t => t.id !== id);
+          }
+        };
+        const getWebsiteName = (webId) => {
+          const w = websites.value.find(s => s.id === webId);
+          return w ? w.name : null;
+        };
+        const getPriorityBadgeClass = (priority) => {
+          if (priority === 'Tinggi') return 'bg-rose-500/20 text-rose-300 border border-rose-500/30';
+          if (priority === 'Sederhana') return 'bg-amber-500/20 text-amber-300 border border-amber-500/30';
+          return 'bg-sky-500/20 text-sky-300 border border-sky-500/30';
+        };
+        const getPriorityText = (priority) => {
+          if (priority === 'Tinggi') return t('priority_high');
+          if (priority === 'Sederhana') return t('priority_med');
+          return t('priority_low');
+        };
+
+        // --- KALENDAR & EVENT MANAGEMENT ---
+        const currentDate = ref(new Date());
+        const selectedDate = ref(todayStr);
+
+        const calendarYear = computed(() => currentDate.value.getFullYear());
+        const calendarMonth = computed(() => currentDate.value.getMonth());
+
+        const calendarMonthName = computed(() => {
+          const monthNamesMs = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
+          const monthNamesEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+          return currentLang.value === 'ms' ? monthNamesMs[calendarMonth.value] : monthNamesEn[calendarMonth.value];
+        });
+
+        const weekDaysList = computed(() => {
+          return currentLang.value === 'ms' 
+            ? ['Ahd', 'Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab'] 
+            : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        });
+
+        const prevMonth = () => {
+          currentDate.value = new Date(calendarYear.value, calendarMonth.value - 1, 1);
+        };
+        const nextMonth = () => {
+          currentDate.value = new Date(calendarYear.value, calendarMonth.value + 1, 1);
+        };
+        const todayMonth = () => {
+          currentDate.value = new Date();
+          selectedDate.value = todayStr;
+        };
+
+        const calendarDays = computed(() => {
+          const year = calendarYear.value;
+          const month = calendarMonth.value;
+          
+          const firstDayIndex = new Date(year, month, 1).getDay();
+          const totalDaysInMonth = new Date(year, month + 1, 0).getDate();
+          const prevMonthDays = new Date(year, month, 0).getDate();
+          
+          const days = [];
+
+          for (let i = firstDayIndex - 1; i >= 0; i--) {
+            const d = prevMonthDays - i;
+            const monthStr = String(month === 0 ? 12 : month).padStart(2, '0');
+            const yearStr = month === 0 ? year - 1 : year;
+            days.push({
+              dayNum: d,
+              dateStr: `${yearStr}-${monthStr}-${String(d).padStart(2, '0')}`,
+              isCurrentMonth: false,
+              isToday: false
+            });
+          }
+
+          for (let i = 1; i <= totalDaysInMonth; i++) {
+            const monthStr = String(month + 1).padStart(2, '0');
+            const dateStr = `${year}-${monthStr}-${String(i).padStart(2, '0')}`;
+            days.push({
+              dayNum: i,
+              dateStr,
+              isCurrentMonth: true,
+              isToday: dateStr === todayStr
+            });
+          }
+
+          return days;
+        });
+
+        const selectDate = (dateStr) => {
+          selectedDate.value = dateStr;
+        };
+        const isSelectedDate = (dateStr) => selectedDate.value === dateStr;
+
+        const getItemCountForDate = (dateStr) => {
+          const dateTasks = tasks.value.filter(t => t.dueDate === dateStr && !t.completed).length;
+          const dateEvents = events.value.filter(e => e.date === dateStr).length;
+          return { tasks: dateTasks, events: dateEvents };
+        };
+
+        const selectedDateEvents = computed(() => events.value.filter(e => e.date === selectedDate.value));
+        const selectedDateTasks = computed(() => tasks.value.filter(t => t.dueDate === selectedDate.value));
+
+        // Modal Event
+        const showEventModal = ref(false);
+        const eventForm = ref({ id: null, title: '', date: todayStr, time: '', desc: '' });
+
+        const openAddEventModal = () => {
+          eventForm.value = { id: 'evt-' + Date.now(), title: '', date: selectedDate.value, time: '09:00', desc: '' };
+          showEventModal.value = true;
+        };
+        const saveEvent = () => {
+          if (!eventForm.value.title) return;
+          events.value.push({ ...eventForm.value });
+          showEventModal.value = false;
+          triggerToast('Acara Disimpan', currentLang.value === 'ms' ? 'Acara baharu ditambah ke kalendar.' : 'Event added to calendar.', 'success');
+        };
+        const deleteEvent = (id) => {
+          if (confirm(t('confirm_delete_event'))) {
+            events.value = events.value.filter(e => e.id !== id);
+          }
+        };
+
+        // --- PUSH NOTIFICATIONS ---
+        const todayItemsCount = computed(() => {
+          const t = tasks.value.filter(task => task.dueDate === todayStr && !task.completed).length;
+          const e = events.value.filter(evt => evt.date === todayStr).length;
+          return t + e;
+        });
+
+        const triggerPushNotification = () => {
+          if (!('Notification' in window)) {
+            triggerToast('Info', currentLang.value === 'ms' ? 'Pelayar anda tidak menyokong notifikasi push.' : 'Browser does not support notifications.', 'info');
+            return;
+          }
+
+          Notification.requestPermission().then((permission) => {
+            if (permission === 'granted') {
+              const count = todayItemsCount.value;
+              if (count > 0) {
+                new Notification(currentLang.value === 'ms' ? 'MADI - Peringatan Hari Ini' : 'MADI - Today\'s Reminders', {
+                  body: currentLang.value === 'ms' 
+                    ? `Salam Ikmal Madihah, anda mempunyai ${count} tugasan / acara yang perlu disiapkan hari ini!`
+                    : `Hello Ikmal Madihah, you have ${count} tasks / events due today!`,
+                  icon: 'https://cdn-icons-png.flaticon.com/512/3685/3685253.png'
+                });
+                triggerToast('Notification Sent', currentLang.value === 'ms' ? 'Peringatan telah dihantar.' : 'Reminders sent.', 'success');
+              } else {
+                new Notification('MADI', {
+                  body: currentLang.value === 'ms' ? 'Tiada tugasan atau acara yang tamat tempoh hari ini.' : 'No tasks or events due today.',
+                });
+                triggerToast('Notification', currentLang.value === 'ms' ? 'Tiada tugasan mendesak hari ini.' : 'No urgent tasks today.', 'info');
+              }
+            } else {
+              triggerToast('Notice', currentLang.value === 'ms' ? 'Sila benarkan kebenaran notifikasi.' : 'Please allow notification permissions.', 'info');
+            }
+          });
+        };
+
+        // --- BACKUP & RESTORE JSON ---
+        const exportDataJSON = () => {
+          const backupData = {
+            profile: profile.value,
+            skills: skills.value,
+            experiences: experiences.value,
+            websites: websites.value,
+            tasks: tasks.value,
+            events: events.value,
+            exportedAt: new Date().toISOString()
+          };
+          const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `MADI_Ikmal_Madihah_Backup_${todayStr}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+          triggerToast('Data Exported', currentLang.value === 'ms' ? 'Fail .json sandaran berjaya dimuat turun.' : 'Backup file downloaded.', 'success');
+        };
+
+        const importDataJSON = (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            try {
+              const data = JSON.parse(event.target.result);
+              if (data.profile) profile.value = data.profile;
+              if (data.skills) skills.value = data.skills;
+              if (data.experiences) experiences.value = data.experiences;
+              if (data.websites) websites.value = data.websites;
+              if (data.tasks) tasks.value = data.tasks;
+              if (data.events) events.value = data.events;
+              triggerToast('Restored', currentLang.value === 'ms' ? 'Semua maklumat telah berjaya dipulihkan.' : 'All data restored successfully.', 'success');
+            } catch (err) {
+              triggerToast('Error', currentLang.value === 'ms' ? 'Fail JSON tidak sah.' : 'Invalid JSON file.', 'info');
+            }
+          };
+          reader.readAsText(file);
+        };
+
+        const resetAllData = () => {
+          if (confirm(t('confirm_reset_all'))) {
+            localStorage.clear();
+            profile.value = defaultProfile;
+            skills.value = defaultSkills;
+            experiences.value = defaultExperiences;
+            websites.value = defaultWebsites;
+            tasks.value = defaultTasks;
+            events.value = defaultEvents;
+            triggerToast('Reset', currentLang.value === 'ms' ? 'Semua data dikembalikan ke tetapan asal.' : 'All data reset to default.', 'info');
+          }
+        };
+
+        const formatDate = (dateStr) => {
+          if (!dateStr) return '';
+          const parts = dateStr.split('-');
+          if (parts.length !== 3) return dateStr;
+          return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        };
+
+        return {
+          currentLang,
+          t,
+          toggleLanguage,
+          activeTab,
+          avatarFileInput,
+          navItems,
+          toast,
+          profile,
+          skills,
+          experiences,
+          websites,
+          tasks,
+          events,
+          newSkillInput,
+          addSkill,
+          removeSkill,
+          handleSkillsUpload,
+          topLiveWebsites,
+          topUrgentTasks,
+          sortedExperiences,
+          showCropModal,
+          rawImageSrc,
+          cropImageRef,
+          triggerAvatarSelect,
+          handleAvatarUpload,
+          initCropper,
+          rotateCropper,
+          zoomCropper,
+          resetCropper,
+          setAspectRatio,
+          applyCrop,
+          closeCropModal,
+          showEditProfileModal,
+          saveProfile,
+          showExpModal,
+          isEditExp,
+          expForm,
+          openAddExpModal,
+          editExp,
+          saveExp,
+          deleteExp,
+          webSearchQuery,
+          webStatusFilter,
+          showWebModal,
+          isEditWeb,
+          webForm,
+          filteredWebsites,
+          openAddWebModal,
+          editWeb,
+          saveWeb,
+          deleteWeb,
+          getTasksCountForWebsite,
+          getWebStatusClass,
+          getStatusText,
+          taskTabFilter,
+          showTaskModal,
+          isEditTask,
+          taskForm,
+          pendingTasksCount,
+          completedTasksCount,
+          filteredTasks,
+          openAddTaskModal,
+          editTask,
+          saveTask,
+          toggleTaskComplete,
+          deleteTask,
+          getWebsiteName,
+          getPriorityBadgeClass,
+          getPriorityText,
+          calendarYear,
+          calendarMonth,
+          calendarMonthName,
+          weekDaysList,
+          calendarDays,
+          prevMonth,
+          nextMonth,
+          todayMonth,
+          selectedDate,
+          selectDate,
+          isSelectedDate,
+          getItemCountForDate,
+          selectedDateEvents,
+          selectedDateTasks,
+          showEventModal,
+          eventForm,
+          openAddEventModal,
+          saveEvent,
+          deleteEvent,
+          todayItemsCount,
+          triggerPushNotification,
+          exportDataJSON,
+          importDataJSON,
+          resetAllData,
+          formatDate
+        };
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>
