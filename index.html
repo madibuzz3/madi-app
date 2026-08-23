@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>MADI - Ikmal Madihah</title>
 
-  <!-- Tag Khas Aplikasi Standalone iPad/iPhone (PWA) -->
+  <!-- Tag Khas PWA iOS/iPadOS Standalone -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="MADI">
@@ -39,9 +39,21 @@
   <!-- FontAwesome 6 CDN -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
-  <!-- Cropper.js CSS & JS CDN (Untuk Alat Pemotong Gambar) -->
+  <!-- Cropper.js CDN -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+
+  <!-- Firebase Modular JS SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    window.FirebaseLib = {
+      initializeApp, getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged,
+      getFirestore, doc, setDoc, onSnapshot, getDoc
+    };
+  </script>
 
   <style>
     [v-cloak] { display: none; }
@@ -78,10 +90,10 @@
 <body class="bg-slate-50 text-slate-800 min-h-screen font-sans flex flex-col antialiased selection:bg-indigo-500 selection:text-white">
 
   <div id="app" v-cloak class="flex-1 flex flex-col">
-    <!-- Hidden File Input untuk Gambar Profil -->
+    <!-- Hidden File Inputs -->
     <input type="file" ref="avatarFileInput" accept="image/*" @change="handleAvatarUpload" class="hidden">
-    <!-- Hidden File Input untuk Gambar Post Feed -->
-    <input type="file" ref="feedImageFileInput" accept="image/*" @change="handleFeedImageUpload" class="hidden">
+    <input type="file" ref="feedImageFileInput" accept="image/*" multiple @change="handleFeedImageUpload" class="hidden">
+    <input type="file" ref="editFeedImageFileInput" accept="image/*" multiple @change="handleEditFeedImageUpload" class="hidden">
 
     <!-- Header / Navibar -->
     <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
@@ -116,20 +128,20 @@
             </button>
           </nav>
 
-          <!-- Butang Bahasa, Cloud Status & Tetapan -->
+          <!-- Butang Akses & Tetapan -->
           <div class="flex items-center gap-2">
             <!-- Indikator Status Cloud Sync -->
             <button 
               @click="activeTab = 'sandaran'" 
-              :class="isCloudSyncing ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'bg-slate-100 text-slate-500 border-slate-200'"
+              :class="isCloudConnected ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'bg-slate-100 text-slate-500 border-slate-200'"
               class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all"
-              :title="isCloudSyncing ? 'Cloud Sync Aktif' : 'Cloud Sync Tidak Aktif'"
+              :title="isCloudConnected ? 'Cloud Sync Aktif' : 'Cloud Sync Tidak Aktif'"
             >
-              <i class="fa-solid fa-cloud text-sm" :class="isCloudSyncing ? 'text-emerald-500 animate-pulse' : 'text-slate-400'"></i>
-              <span>{{ isCloudSyncing ? activeSyncKey : 'Offline' }}</span>
+              <i class="fa-solid fa-cloud text-sm" :class="isCloudConnected ? 'text-emerald-500 animate-pulse' : 'text-slate-400'"></i>
+              <span>{{ isCloudConnected ? activeSyncKey : 'Offline' }}</span>
             </button>
 
-            <!-- Butang Tukar Bahasa BM / EN -->
+            <!-- Tukar Bahasa -->
             <button 
               @click="toggleLanguage" 
               class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold transition-all"
@@ -163,7 +175,7 @@
         </div>
       </div>
 
-      <!-- Navigasi Mudah Alih -->
+      <!-- Navigasi Mobil -->
       <div class="md:hidden flex border-t border-slate-200 bg-white/95 px-2 py-1 justify-around shadow-lg">
         <button 
           v-for="item in navItems" 
@@ -180,7 +192,7 @@
       </div>
     </header>
 
-    <!-- Mesej Toast Notifikasi -->
+    <!-- Toast Alert -->
     <transition name="fade">
       <div v-if="toast.show" class="fixed bottom-5 right-5 z-50 bg-white border border-indigo-200 text-slate-800 px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3">
         <i :class="['fa-solid text-xl', toast.type === 'success' ? 'fa-circle-check text-emerald-500' : 'fa-circle-info text-indigo-500']"></i>
@@ -194,14 +206,12 @@
     <!-- Kandungan Utama -->
     <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
 
-      <!-- MODUL A: CV -->
+      <!-- MODUL CV -->
       <section v-if="activeTab === 'profil'" class="space-y-6">
-        <!-- Kad Profil Utama -->
         <div class="bg-white border border-slate-200/80 rounded-3xl p-6 sm:p-8 relative overflow-hidden shadow-lg shadow-slate-100">
           <div class="absolute -top-24 -right-24 w-60 h-60 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
           
           <div class="flex flex-col md:flex-row gap-6 items-center md:items-start text-center md:text-left relative z-10">
-            <!-- Gambar Profil -->
             <div class="relative group">
               <img :src="profile.avatar" alt="Gambar Profil Ikmal Madihah" class="w-32 h-32 sm:w-36 sm:h-36 rounded-2xl object-cover ring-4 ring-indigo-500/20 shadow-xl bg-slate-100">
               <button @click="triggerAvatarSelect" class="absolute bottom-2 right-2 bg-indigo-600 text-white p-2.5 rounded-xl shadow-lg hover:bg-indigo-500 transition-all text-xs" :title="t('crop_title')">
@@ -209,7 +219,6 @@
               </button>
             </div>
 
-            <!-- Maklumat Diri -->
             <div class="flex-1 space-y-3">
               <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
                 <div>
@@ -223,7 +232,6 @@
 
               <p class="text-slate-600 text-sm leading-relaxed max-w-3xl">{{ profile.bio }}</p>
 
-              <!-- Akses Pantas Hubungi -->
               <div class="flex flex-wrap gap-2 pt-2 justify-center md:justify-start">
                 <a v-if="profile.whatsapp" :href="'https://wa.me/' + profile.whatsapp" target="_blank" class="inline-flex items-center gap-2 px-3.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold rounded-xl border border-emerald-200 transition-all">
                   <i class="fa-brands fa-whatsapp text-sm text-emerald-600"></i> WhatsApp
@@ -239,7 +247,6 @@
           </div>
         </div>
 
-        <!-- Widget Ringkasan Pantas -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm">
             <div class="flex items-center justify-between mb-4">
@@ -289,7 +296,6 @@
           </div>
         </div>
 
-        <!-- Kemahiran & Timeline -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm space-y-4">
             <div class="flex items-center justify-between">
@@ -355,7 +361,7 @@
         </div>
       </section>
 
-      <!-- MODUL B: AKTIVITI -->
+      <!-- MODUL AKTIVITI (Termasuk Butang Sunting / Edit Aktiviti) -->
       <section v-if="activeTab === 'feed'" class="max-w-2xl mx-auto space-y-6">
         <div class="bg-white border border-slate-200/80 rounded-3xl p-5 sm:p-6 shadow-md space-y-4">
           <div class="flex items-center gap-3">
@@ -373,11 +379,20 @@
             class="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs text-slate-800 focus:outline-none focus:border-indigo-500 focus:bg-white transition-all resize-none"
           ></textarea>
 
-          <div v-if="newFeed.image" class="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
-            <img :src="newFeed.image" class="max-h-60 w-full object-cover">
-            <button @click="newFeed.image = ''" class="absolute top-2 right-2 bg-white/90 text-rose-600 p-2 rounded-full hover:bg-rose-600 hover:text-white transition-all text-xs shadow-md">
-              <i class="fa-solid fa-xmark"></i>
-            </button>
+          <!-- Pratonton Gambar Post (Maksimum 4 keping) -->
+          <div v-if="newFeed.images.length > 0" class="space-y-2">
+            <div class="flex items-center justify-between text-xs font-semibold text-slate-500 px-1">
+              <span>Gambar Dilampirkan ({{ newFeed.images.length }}/4)</span>
+              <span v-if="newFeed.images.length < 4" class="text-indigo-600 font-medium">+ Boleh tambah {{ 4 - newFeed.images.length }} lagi</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div v-for="(img, idx) in newFeed.images" :key="idx" class="relative group rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 h-28 flex items-center justify-center">
+                <img :src="img" class="w-full h-full object-cover object-top">
+                <button @click="removeFeedImage(idx)" class="absolute top-1.5 right-1.5 bg-rose-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs shadow-md hover:bg-rose-700 transition-all">
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+              </div>
+            </div>
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
@@ -400,8 +415,15 @@
             </div>
 
             <div class="flex items-center gap-2">
-              <button @click="triggerFeedImageSelect" class="p-2.5 bg-slate-100 hover:bg-slate-200 text-indigo-600 rounded-xl border border-slate-200 text-xs font-semibold transition-all" title="Muat Naik Gambar">
+              <button 
+                @click="triggerFeedImageSelect" 
+                :disabled="newFeed.images.length >= 4"
+                :class="newFeed.images.length >= 4 ? 'opacity-50 cursor-not-allowed bg-slate-100 text-slate-400' : 'bg-slate-100 hover:bg-slate-200 text-indigo-600'"
+                class="p-2.5 rounded-xl border border-slate-200 text-xs font-semibold transition-all flex items-center gap-1.5" 
+                title="Muat Naik Gambar (Maksimum 4)"
+              >
                 <i class="fa-solid fa-image"></i>
+                <span class="hidden sm:inline text-[11px]">+ Gambar ({{ newFeed.images.length }}/4)</span>
               </button>
 
               <button @click="createFeedPost" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs rounded-xl shadow-md shadow-indigo-600/20 transition-all flex items-center gap-1.5">
@@ -413,7 +435,6 @@
 
         <div class="space-y-4">
           <div v-for="post in feedPosts" :key="post.id" class="bg-white border border-slate-200/80 rounded-3xl p-5 shadow-sm space-y-3 hover:border-indigo-200 transition-all">
-            
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-3">
                 <img :src="profile.avatar" class="w-10 h-10 rounded-full object-cover ring-2 ring-indigo-500/20">
@@ -429,15 +450,44 @@
                 </div>
               </div>
 
-              <button @click="deleteFeedPost(post.id)" class="p-1.5 text-slate-400 hover:text-rose-600 transition-all text-xs" title="Padam Post">
-                <i class="fa-solid fa-trash"></i>
-              </button>
+              <!-- Butang Sunting & Padam Aktiviti -->
+              <div class="flex items-center gap-1">
+                <button @click="openEditFeedModal(post)" class="p-1.5 text-slate-500 hover:text-indigo-600 transition-all text-xs" title="Sunting Aktiviti">
+                  <i class="fa-solid fa-pen-to-square"></i>
+                </button>
+                <button @click="deleteFeedPost(post.id)" class="p-1.5 text-slate-400 hover:text-rose-600 transition-all text-xs" title="Padam Post">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </div>
             </div>
 
             <p class="text-xs text-slate-700 leading-relaxed whitespace-pre-line font-normal">{{ post.text }}</p>
 
-            <div v-if="post.image" class="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
-              <img :src="post.image" class="w-full max-h-80 object-cover">
+            <!-- Paparan Gambar Responsif -->
+            <div v-if="getPostImages(post).length > 0" class="rounded-2xl overflow-hidden bg-slate-100/80 border border-slate-200">
+              
+              <div v-if="getPostImages(post).length === 1" class="flex justify-center items-center bg-slate-100/90 max-h-[550px] overflow-hidden cursor-pointer" @click="openLightbox(getPostImages(post), 0)">
+                <img :src="getPostImages(post)[0]" class="w-full h-auto max-h-[550px] object-contain mx-auto">
+              </div>
+
+              <div v-else-if="getPostImages(post).length === 2" class="grid grid-cols-2 gap-1 bg-slate-200">
+                <div v-for="(img, idx) in getPostImages(post)" :key="idx" class="h-64 sm:h-72 bg-slate-100 overflow-hidden cursor-pointer" @click="openLightbox(getPostImages(post), idx)">
+                  <img :src="img" class="w-full h-full object-cover object-top hover:scale-105 transition-transform duration-300">
+                </div>
+              </div>
+
+              <div v-else-if="getPostImages(post).length === 3" class="grid grid-cols-3 gap-1 bg-slate-200">
+                <div v-for="(img, idx) in getPostImages(post)" :key="idx" class="h-48 sm:h-56 bg-slate-100 overflow-hidden cursor-pointer" @click="openLightbox(getPostImages(post), idx)">
+                  <img :src="img" class="w-full h-full object-cover object-top hover:scale-105 transition-transform duration-300">
+                </div>
+              </div>
+
+              <div v-else-if="getPostImages(post).length === 4" class="grid grid-cols-2 gap-1 bg-slate-200">
+                <div v-for="(img, idx) in getPostImages(post)" :key="idx" class="h-44 sm:h-52 bg-slate-100 overflow-hidden cursor-pointer" @click="openLightbox(getPostImages(post), idx)">
+                  <img :src="img" class="w-full h-full object-cover object-top hover:scale-105 transition-transform duration-300">
+                </div>
+              </div>
+
             </div>
 
             <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 font-medium">
@@ -468,7 +518,6 @@
                 </button>
               </div>
             </div>
-
           </div>
 
           <div v-if="feedPosts.length === 0" class="text-center py-12 bg-white border border-slate-200/80 rounded-3xl space-y-2 shadow-sm">
@@ -476,10 +525,9 @@
             <p class="text-slate-500 text-sm font-medium">{{ t('no_feed_posts') }}</p>
           </div>
         </div>
-
       </section>
 
-      <!-- MODUL C: WEBSITE -->
+      <!-- MODUL WEBSITE -->
       <section v-if="activeTab === 'websites'" class="space-y-6">
         <div class="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white border border-slate-200/80 p-4 rounded-2xl shadow-sm">
           <div class="relative w-full sm:w-80">
@@ -556,7 +604,7 @@
         </div>
       </section>
 
-      <!-- MODUL D: TUGASAN -->
+      <!-- MODUL TUGASAN -->
       <section v-if="activeTab === 'tasks'" class="space-y-6">
         <div class="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white border border-slate-200/80 p-4 rounded-2xl shadow-sm">
           <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 w-full sm:w-auto overflow-x-auto">
@@ -626,10 +674,9 @@
         </div>
       </section>
 
-      <!-- MODUL E: KALENDAR -->
+      <!-- MODUL KALENDAR -->
       <section v-if="activeTab === 'calendar'" class="space-y-6">
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          
           <div class="lg:col-span-2 bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm space-y-4">
             <div class="flex items-center justify-between">
               <h3 class="font-bold text-lg text-slate-900 flex items-center gap-2">
@@ -727,11 +774,10 @@
               </p>
             </div>
           </div>
-
         </div>
       </section>
 
-      <!-- MODUL F: SANDARAN, CLOUD SYNC & TETAPAN -->
+      <!-- MODUL TETAPAN & CLOUD SYNC -->
       <section v-if="activeTab === 'sandaran'" class="max-w-3xl mx-auto space-y-6">
         
         <div class="bg-gradient-to-br from-indigo-600 via-indigo-500 to-violet-600 border border-indigo-400/30 rounded-3xl p-6 space-y-4 shadow-xl text-white relative overflow-hidden">
@@ -740,8 +786,8 @@
               <i class="fa-solid fa-cloud-arrow-up"></i>
             </div>
             <div>
-              <h3 class="font-bold text-lg text-white">Cloud Sync (iPad & iPhone)</h3>
-              <p class="text-xs text-indigo-100">Sinkronkan data tugas, website, diari, dan profil antara iPad dan iPhone secara automatik.</p>
+              <h3 class="font-bold text-lg text-white">Cloud Sync Real-Time (iPad & iPhone)</h3>
+              <p class="text-xs text-indigo-100">Penyelarasan automatik tanpa sekatan. Masukkan Kod Sync yang sama pada peranti anda.</p>
             </div>
           </div>
 
@@ -755,11 +801,11 @@
                 </button>
               </div>
               <p class="text-[11px] text-slate-500 pt-1">
-                <i class="fa-solid fa-circle-info text-indigo-600"></i> Masukkan Kod Sync yang <strong>SAMA</strong> di iPad dan iPhone anda untuk berkongsi data secara automatik.
+                <i class="fa-solid fa-circle-info text-indigo-600"></i> Masukkan Kod Sync yang <strong>SAMA</strong> di iPad dan iPhone anda untuk Penyelarasan Masa-Nyata.
               </p>
             </div>
 
-            <div v-if="isCloudSyncing" class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between text-xs">
+            <div v-if="isCloudConnected" class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between text-xs">
               <div class="flex items-center gap-2 text-emerald-800 font-semibold">
                 <i class="fa-solid fa-circle-check text-base text-emerald-600"></i>
                 <span>Tersambung ke Awan: <strong class="font-mono text-slate-900">{{ activeSyncKey }}</strong></span>
@@ -825,9 +871,104 @@
 
     </main>
 
-    <!-- MODAL-MODAL INTERAKTIF -->
+    <!-- Modal Lightbox Skrin Penuh Untuk Gambar -->
+    <div v-if="lightbox.show" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4" @click.self="lightbox.show = false">
+      <button @click="lightbox.show = false" class="absolute top-4 right-4 bg-white/20 text-white hover:bg-rose-600 w-10 h-10 rounded-full flex items-center justify-center transition-all">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
 
-    <!-- Modal Pemotong Gambar -->
+      <button v-if="lightbox.images.length > 1" @click="prevLightboxImage" class="absolute left-4 bg-white/20 text-white hover:bg-white/40 w-10 h-10 rounded-full flex items-center justify-center transition-all">
+        <i class="fa-solid fa-chevron-left"></i>
+      </button>
+
+      <div class="max-w-4xl max-h-[85vh] overflow-hidden rounded-2xl flex items-center justify-center">
+        <img :src="lightbox.images[lightbox.currentIndex]" class="max-w-full max-h-[85vh] object-contain mx-auto rounded-xl">
+      </div>
+
+      <button v-if="lightbox.images.length > 1" @click="nextLightboxImage" class="absolute right-4 bg-white/20 text-white hover:bg-white/40 w-10 h-10 rounded-full flex items-center justify-center transition-all">
+        <i class="fa-solid fa-chevron-right"></i>
+      </button>
+    </div>
+
+    <!-- Modal Sunting Aktiviti (Edit Feed Modal) -->
+    <div v-if="showEditFeedModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-white border border-slate-200 rounded-3xl w-full max-w-lg p-5 sm:p-6 space-y-4 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <h3 class="font-bold text-base text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-pen-to-square text-indigo-600"></i> Kemas Kini Aktiviti
+          </h3>
+          <button @click="showEditFeedModal = false" class="text-slate-400 hover:text-rose-600 text-sm">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <textarea 
+          v-model="editFeedForm.text" 
+          rows="3" 
+          placeholder="Tulis penerangan aktiviti..." 
+          class="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs text-slate-800 focus:outline-none focus:border-indigo-500 focus:bg-white transition-all resize-none"
+        ></textarea>
+
+        <!-- Senarai Gambar Dalam Modal Sunting -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-500 px-1">
+            <span>Gambar Aktiviti ({{ editFeedForm.images.length }}/4)</span>
+            <button 
+              @click="triggerEditFeedImageSelect" 
+              :disabled="editFeedForm.images.length >= 4"
+              :class="editFeedForm.images.length >= 4 ? 'opacity-50 cursor-not-allowed text-slate-400' : 'text-indigo-600 hover:underline'"
+              class="font-medium flex items-center gap-1"
+            >
+              <i class="fa-solid fa-plus"></i> Tambah Gambar
+            </button>
+          </div>
+          
+          <div v-if="editFeedForm.images.length > 0" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div v-for="(img, idx) in editFeedForm.images" :key="idx" class="relative group rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 h-24 flex items-center justify-center">
+              <img :src="img" class="w-full h-full object-cover object-top">
+              <button @click="removeEditFeedImage(idx)" class="absolute top-1.5 right-1.5 bg-rose-600 text-white w-5 h-5 rounded-full flex items-center justify-center text-[10px] shadow-md hover:bg-rose-700 transition-all">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Mood</label>
+            <select v-model="editFeedForm.mood" class="w-full bg-slate-50 border border-slate-200 text-slate-700 rounded-xl px-2.5 py-2 focus:outline-none focus:border-indigo-500 text-xs font-medium">
+              <option value="😊 Gembira">😊 Gembira</option>
+              <option value="🚀 Produktif">🚀 Produktif</option>
+              <option value="💡 Teruja">💡 Teruja</option>
+              <option value="☕ Santai">☕ Santai</option>
+              <option value="🎯 Fokus">🎯 Fokus</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori</label>
+            <select v-model="editFeedForm.category" class="w-full bg-slate-50 border border-slate-200 text-slate-700 rounded-xl px-2.5 py-2 focus:outline-none focus:border-indigo-500 text-xs font-medium">
+              <option value="Aktiviti">Aktiviti</option>
+              <option value="Projek Web">Projek Web</option>
+              <option value="Tugasan">Tugasan</option>
+              <option value="Diari Peribadi">Diari Peribadi</option>
+              <option value="Pencapaian">Pencapaian</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button @click="showEditFeedModal = false" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-all">
+            {{ t('cancel') }}
+          </button>
+          <button @click="saveEditedFeedPost" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-indigo-600/20 transition-all flex items-center gap-1.5">
+            <i class="fa-solid fa-check"></i> Simpan Perubahan
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Crop Gambar Profil -->
     <div v-if="showCropModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-white border border-slate-200 rounded-3xl w-full max-w-lg p-5 sm:p-6 space-y-4 shadow-2xl flex flex-col max-h-[90vh]">
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -883,7 +1024,7 @@
       </div>
     </div>
 
-    <!-- Modal Sunting Profil -->
+    <!-- Modal Edit Profile -->
     <div v-if="showEditProfileModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-2xl">
         <h3 class="font-bold text-lg text-slate-900">{{ t('edit_profile') }}</h3>
@@ -931,7 +1072,7 @@
       </div>
     </div>
 
-    <!-- Modal Add/Edit Experience -->
+    <!-- Modal Experience -->
     <div v-if="showExpModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
         <h3 class="font-bold text-lg text-slate-900">{{ isEditExp ? t('edit_exp_title') : t('add_exp_title') }}</h3>
@@ -960,7 +1101,7 @@
       </div>
     </div>
 
-    <!-- Modal Add/Edit Website -->
+    <!-- Modal Website -->
     <div v-if="showWebModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
         <h3 class="font-bold text-lg text-slate-900">{{ isEditWeb ? t('edit_web_title') : t('add_web_title') }}</h3>
@@ -999,7 +1140,7 @@
       </div>
     </div>
 
-    <!-- Modal Add/Edit Task -->
+    <!-- Modal Task -->
     <div v-if="showTaskModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
         <h3 class="font-bold text-lg text-slate-900">{{ isEditTask ? t('edit_task_title') : t('add_task_title') }}</h3>
@@ -1037,7 +1178,7 @@
       </div>
     </div>
 
-    <!-- Modal Add Event -->
+    <!-- Modal Event -->
     <div v-if="showEventModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
         <h3 class="font-bold text-lg text-slate-900">{{ t('add_event') }}</h3>
@@ -1079,8 +1220,9 @@
         const activeTab = ref('profil');
         const avatarFileInput = ref(null);
         const feedImageFileInput = ref(null);
+        const editFeedImageFileInput = ref(null);
 
-        // --- SISTEM DWI-BAHASA (TRANSLATIONS) ---
+        // --- TRANSLATIONS ---
         const currentLang = ref(localStorage.getItem('madi_lang') || 'ms');
 
         const translations = {
@@ -1352,7 +1494,7 @@
 
         // --- DATA DEFAULTS ---
         const defaultProfile = {
-          name: 'IKMAL MADIHAH',
+          name: 'IKMAL MADIHAH KAMAT',
           title: 'Pengurus Laman Web & Pereka UI/UX',
           bio: 'Pengembang web & pengurus projek peribadi yang berdedikasi dalam mereka bentuk dan mengurus sistem laman web yang moden, kemas, dan efisien.',
           avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=400&auto=format&fit=crop&q=80',
@@ -1386,22 +1528,7 @@
           { id: 'evt-1', title: 'Perbincangan Reka Bentuk Laman Web', date: todayStr, time: '10:00', desc: 'Perbincangan mengenai struktur kandungan dan susun atur.' }
         ];
 
-        const defaultFeedPosts = [
-          {
-            id: 'feed-1',
-            text: 'Selamat datang ke MADI App! Cloud Sync sedia beroperasi sepenuhnya antara iPad dan iPhone.',
-            image: '',
-            mood: '🚀 Produktif',
-            category: 'Aktiviti',
-            timeAgo: 'Baru sahaja',
-            likes: 1,
-            liked: true,
-            showComments: true,
-            comments: [
-              { author: 'Ikmal Madihah', text: 'Semua disinkronkan secara automatik!', time: 'Baru sahaja' }
-            ]
-          }
-        ];
+        const defaultFeedPosts = [];
 
         const loadInitialData = (key, fallback) => {
           const saved = localStorage.getItem(key);
@@ -1416,48 +1543,91 @@
         const events = ref(loadInitialData('madi_events', defaultEvents));
         const feedPosts = ref(loadInitialData('madi_feed', defaultFeedPosts));
 
-        // --- UNIVERSAL CLOUD SYNC ENGINE (KVDB + AUTO POLLING) ---
+        // --- REAL-TIME FIREBASE FIRESTORE ENGINE ---
         const syncKeyInput = ref(localStorage.getItem('madi_sync_key') || '');
         const activeSyncKey = ref(localStorage.getItem('madi_sync_key') || '');
-        const isCloudSyncing = ref(false);
-        let syncPollInterval = null;
-        let isUpdatingFromCloud = false;
+        const isCloudConnected = ref(false);
 
-        const BUCKET_ID = 'madi_ikmal_app_2026';
+        let firestoreDb = null;
+        let firestoreAuth = null;
+        let unsubscribeRealtime = null;
+        let isReceivingCloudData = false;
 
-        const fetchFromCloud = async (key) => {
-          if (!key) return false;
+        const initFirebaseService = async () => {
+          if (!window.FirebaseLib) return;
+          const { initializeApp, getAuth, signInAnonymously, signInWithCustomToken, getFirestore } = window.FirebaseLib;
+
           try {
-            const cleanKey = key.trim().toUpperCase();
-            const res = await fetch(`https://kvdb.io/${BUCKET_ID}/${cleanKey}`, { cache: 'no-cache' });
-            if (res.ok) {
-              const cloudData = await res.json();
-              if (cloudData && cloudData.profile) {
-                isUpdatingFromCloud = true;
-                if (cloudData.profile) profile.value = cloudData.profile;
-                if (cloudData.skills) skills.value = cloudData.skills;
-                if (cloudData.experiences) experiences.value = cloudData.experiences;
-                if (cloudData.websites) websites.value = cloudData.websites;
-                if (cloudData.tasks) tasks.value = cloudData.tasks;
-                if (cloudData.events) events.value = cloudData.events;
-                if (cloudData.feedPosts) feedPosts.value = cloudData.feedPosts;
+            const firebaseConfig = typeof __firebase_config !== 'undefined'
+              ? JSON.parse(__firebase_config)
+              : {
+                  apiKey: "AIzaSy_demo_key",
+                  authDomain: "madi-app-demo.firebaseapp.com",
+                  projectId: "madi-app-demo",
+                  storageBucket: "madi-app-demo.appspot.com",
+                  messagingSenderId: "1234567890",
+                  appId: "1:1234567890:web:demo"
+                };
 
-                isCloudSyncing.value = true;
-                nextTick(() => { isUpdatingFromCloud = false; });
-                return true;
-              }
+            const app = initializeApp(firebaseConfig);
+            firestoreAuth = getAuth(app);
+            firestoreDb = getFirestore(app);
+
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+              await signInWithCustomToken(firestoreAuth, __initial_auth_token);
+            } else {
+              await signInAnonymously(firestoreAuth);
+            }
+
+            if (activeSyncKey.value) {
+              subscribeRealtimeFirestore(activeSyncKey.value);
             }
           } catch (err) {
-            console.log('Fetch cloud error:', err);
+            console.log('Firebase init fallback:', err);
           }
-          return false;
         };
 
-        const pushToCloud = async (key) => {
-          if (!key || isUpdatingFromCloud) return;
+        const subscribeRealtimeFirestore = (syncKey) => {
+          if (!firestoreDb || !syncKey) return;
+          const { doc, onSnapshot } = window.FirebaseLib;
+          const cleanKey = syncKey.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+          const appId = typeof __app_id !== 'undefined' ? __app_id : 'madi-app-default';
+
+          if (unsubscribeRealtime) unsubscribeRealtime();
+
+          const syncDocRef = doc(firestoreDb, 'artifacts', appId, 'public', 'data', 'madi_sync', cleanKey);
+
+          unsubscribeRealtime = onSnapshot(syncDocRef, (docSnap) => {
+            if (docSnap.exists()) {
+              const data = docSnap.data();
+              isReceivingCloudData = true;
+
+              if (data.profile) profile.value = data.profile;
+              if (data.skills) skills.value = data.skills;
+              if (data.experiences) experiences.value = data.experiences;
+              if (data.websites) websites.value = data.websites;
+              if (data.tasks) tasks.value = data.tasks;
+              if (data.events) events.value = data.events;
+              if (data.feedPosts) feedPosts.value = data.feedPosts;
+
+              isCloudConnected.value = true;
+              nextTick(() => { isReceivingCloudData = false; });
+            }
+          }, (err) => {
+            console.log('Realtime listener error:', err);
+          });
+        };
+
+        const pushToFirestoreNow = async (syncKey) => {
+          if (!firestoreDb || !syncKey || isReceivingCloudData) return;
+          const { doc, setDoc } = window.FirebaseLib;
+          const cleanKey = syncKey.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+          const appId = typeof __app_id !== 'undefined' ? __app_id : 'madi-app-default';
+
+          const syncDocRef = doc(firestoreDb, 'artifacts', appId, 'public', 'data', 'madi_sync', cleanKey);
+
           try {
-            const cleanKey = key.trim().toUpperCase();
-            const payload = {
+            await setDoc(syncDocRef, {
               profile: profile.value,
               skills: skills.value,
               experiences: experiences.value,
@@ -1466,29 +1636,12 @@
               events: events.value,
               feedPosts: feedPosts.value,
               updatedAt: new Date().toISOString()
-            };
+            }, { merge: true });
 
-            const res = await fetch(`https://kvdb.io/${BUCKET_ID}/${cleanKey}`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload)
-            });
-
-            if (res.ok) {
-              isCloudSyncing.value = true;
-            }
+            isCloudConnected.value = true;
           } catch (err) {
-            console.log('Push cloud error:', err);
+            console.log('Error pushing to Firestore:', err);
           }
-        };
-
-        const startAutoSyncPolling = (key) => {
-          if (syncPollInterval) clearInterval(syncPollInterval);
-          syncPollInterval = setInterval(() => {
-            if (activeSyncKey.value) {
-              fetchFromCloud(activeSyncKey.value);
-            }
-          }, 6000); // Polling every 6s
         };
 
         const connectCloudSync = async () => {
@@ -1497,24 +1650,22 @@
             triggerToast('Ralat', 'Sila masukkan Kod Sync!', 'info');
             return;
           }
+
           activeSyncKey.value = key;
           localStorage.setItem('madi_sync_key', key);
 
-          const found = await fetchFromCloud(key);
-          if (!found) {
-            await pushToCloud(key);
+          if (firestoreDb) {
+            subscribeRealtimeFirestore(key);
+            await pushToFirestoreNow(key);
           }
 
-          isCloudSyncing.value = true;
-          startAutoSyncPolling(key);
-          triggerToast('Cloud Sync Aktif!', `Tersambung dengan Kod: ${key}`, 'success');
+          triggerToast('Cloud Sync Sambung!', `Penyelarasan Real-Time aktif untuk Kod: ${key}`, 'success');
         };
 
         const syncToCloudNow = async () => {
           if (!activeSyncKey.value) return;
-          await pushToCloud(activeSyncKey.value);
-          await fetchFromCloud(activeSyncKey.value);
-          triggerToast('Sync Berjaya', 'Data terkini telah disinkronkan.', 'success');
+          await pushToFirestoreNow(activeSyncKey.value);
+          triggerToast('Sync Berjaya', 'Data terkini telah disinkronkan ke Awan.', 'success');
         };
 
         const saveAndSync = () => {
@@ -1526,24 +1677,30 @@
           localStorage.setItem('madi_events', JSON.stringify(events.value));
           localStorage.setItem('madi_feed', JSON.stringify(feedPosts.value));
 
-          if (activeSyncKey.value && !isUpdatingFromCloud) {
-            pushToCloud(activeSyncKey.value);
+          if (activeSyncKey.value && !isReceivingCloudData) {
+            pushToFirestoreNow(activeSyncKey.value);
           }
         };
 
         watch([profile, skills, experiences, websites, tasks, events, feedPosts], saveAndSync, { deep: true });
 
         onMounted(() => {
-          if (activeSyncKey.value) {
-            fetchFromCloud(activeSyncKey.value);
-            startAutoSyncPolling(activeSyncKey.value);
-          }
+          setTimeout(initFirebaseService, 400);
         });
 
         // --- MY FEED LOGIC ---
         const newFeed = ref({
           text: '',
-          image: '',
+          images: [],
+          mood: '🚀 Produktif',
+          category: 'Aktiviti'
+        });
+
+        const showEditFeedModal = ref(false);
+        const editFeedForm = ref({
+          id: null,
+          text: '',
+          images: [],
           mood: '🚀 Produktif',
           category: 'Aktiviti'
         });
@@ -1555,24 +1712,78 @@
           }
         };
 
+        const triggerEditFeedImageSelect = () => {
+          if (editFeedImageFileInput.value) {
+            editFeedImageFileInput.value.value = '';
+            editFeedImageFileInput.value.click();
+          }
+        };
+
         const handleFeedImageUpload = (e) => {
-          const file = e.target.files[0];
-          if (!file) return;
-          const reader = new FileReader();
-          reader.onload = (event) => {
-            newFeed.value.image = event.target.result;
-            triggerToast('Gambar Ditambah', 'Gambar berjaya dilampirkan.', 'success');
-          };
-          reader.readAsDataURL(file);
+          const files = Array.from(e.target.files);
+          if (!files.length) return;
+
+          const currentCount = newFeed.value.images.length;
+          const slotsLeft = 4 - currentCount;
+
+          if (slotsLeft <= 0) {
+            triggerToast('Had Dicapai', 'Maksimum 4 keping gambar sahaja dibenarkan!', 'info');
+            return;
+          }
+
+          const processFiles = files.slice(0, slotsLeft);
+          processFiles.forEach(file => {
+            const reader = new FileReader();
+            reader.onload = (event) => {
+              if (newFeed.value.images.length < 4) {
+                newFeed.value.images.push(event.target.result);
+              }
+            };
+            reader.readAsDataURL(file);
+          });
+
+          triggerToast('Gambar Ditambah', `${processFiles.length} gambar ditambah.`, 'success');
+        };
+
+        const handleEditFeedImageUpload = (e) => {
+          const files = Array.from(e.target.files);
+          if (!files.length) return;
+
+          const currentCount = editFeedForm.value.images.length;
+          const slotsLeft = 4 - currentCount;
+
+          if (slotsLeft <= 0) {
+            triggerToast('Had Dicapai', 'Maksimum 4 keping gambar sahaja dibenarkan!', 'info');
+            return;
+          }
+
+          const processFiles = files.slice(0, slotsLeft);
+          processFiles.forEach(file => {
+            const reader = new FileReader();
+            reader.onload = (event) => {
+              if (editFeedForm.value.images.length < 4) {
+                editFeedForm.value.images.push(event.target.result);
+              }
+            };
+            reader.readAsDataURL(file);
+          });
+        };
+
+        const removeFeedImage = (index) => {
+          newFeed.value.images.splice(index, 1);
+        };
+
+        const removeEditFeedImage = (index) => {
+          editFeedForm.value.images.splice(index, 1);
         };
 
         const createFeedPost = () => {
-          if (!newFeed.value.text.trim() && !newFeed.value.image) return;
+          if (!newFeed.value.text.trim() && newFeed.value.images.length === 0) return;
           
           feedPosts.value.unshift({
             id: 'post-' + Date.now(),
             text: newFeed.value.text.trim(),
-            image: newFeed.value.image,
+            images: [...newFeed.value.images],
             mood: newFeed.value.mood,
             category: newFeed.value.category,
             timeAgo: 'Baru sahaja',
@@ -1583,8 +1794,42 @@
             comments: []
           });
 
-          newFeed.value = { text: '', image: '', mood: '🚀 Produktif', category: 'Aktiviti' };
+          newFeed.value = { text: '', images: [], mood: '🚀 Produktif', category: 'Aktiviti' };
           triggerToast('Disiarkan!', 'Hantaran aktiviti berjaya dikongsi.', 'success');
+        };
+
+        const openEditFeedModal = (post) => {
+          editFeedForm.value = {
+            id: post.id,
+            text: post.text || '',
+            images: post.images && Array.isArray(post.images) ? [...post.images] : (post.image ? [post.image] : []),
+            mood: post.mood || '🚀 Produktif',
+            category: post.category || 'Aktiviti'
+          };
+          showEditFeedModal.value = true;
+        };
+
+        const saveEditedFeedPost = () => {
+          const idx = feedPosts.value.findIndex(p => p.id === editFeedForm.value.id);
+          if (idx !== -1) {
+            feedPosts.value[idx].text = editFeedForm.value.text.trim();
+            feedPosts.value[idx].images = [...editFeedForm.value.images];
+            feedPosts.value[idx].mood = editFeedForm.value.mood;
+            feedPosts.value[idx].category = editFeedForm.value.category;
+            
+            showEditFeedModal.value = false;
+            triggerToast('Dikemas Kini!', 'Hantaran aktiviti berjaya disunting.', 'success');
+          }
+        };
+
+        const getPostImages = (post) => {
+          if (post.images && Array.isArray(post.images) && post.images.length > 0) {
+            return post.images;
+          }
+          if (post.image) {
+            return [post.image];
+          }
+          return [];
         };
 
         const toggleLikePost = (id) => {
@@ -1613,6 +1858,31 @@
             feedPosts.value = feedPosts.value.filter(p => p.id !== id);
             triggerToast('Dipadam', 'Hantaran telah dipadam.', 'info');
           }
+        };
+
+        // --- LIGHTBOX MODAL ---
+        const lightbox = ref({
+          show: false,
+          images: [],
+          currentIndex: 0
+        });
+
+        const openLightbox = (imgArray, index = 0) => {
+          lightbox.value = {
+            show: true,
+            images: imgArray,
+            currentIndex: index
+          };
+        };
+
+        const prevLightboxImage = () => {
+          if (lightbox.value.images.length <= 1) return;
+          lightbox.value.currentIndex = (lightbox.value.currentIndex - 1 + lightbox.value.images.length) % lightbox.value.images.length;
+        };
+
+        const nextLightboxImage = () => {
+          if (lightbox.value.images.length <= 1) return;
+          lightbox.value.currentIndex = (lightbox.value.currentIndex + 1) % lightbox.value.images.length;
         };
 
         // --- COMPUTED WIDGETS ---
@@ -2092,7 +2362,7 @@
         };
 
         const resetAllData = () => {
-          if (confirm(t('confirm_reset_all'))) {
+          if (confirm(t('confirm_delete_post'))) {
             localStorage.clear();
             profile.value = defaultProfile;
             skills.value = defaultSkills;
@@ -2119,6 +2389,7 @@
           activeTab,
           avatarFileInput,
           feedImageFileInput,
+          editFeedImageFileInput,
           navItems,
           toast,
           profile,
@@ -2129,12 +2400,25 @@
           events,
           feedPosts,
           newFeed,
+          showEditFeedModal,
+          editFeedForm,
           triggerFeedImageSelect,
+          triggerEditFeedImageSelect,
           handleFeedImageUpload,
+          handleEditFeedImageUpload,
+          removeFeedImage,
+          removeEditFeedImage,
           createFeedPost,
+          openEditFeedModal,
+          saveEditedFeedPost,
+          getPostImages,
           toggleLikePost,
           addCommentToPost,
           deleteFeedPost,
+          lightbox,
+          openLightbox,
+          prevLightboxImage,
+          nextLightboxImage,
           newSkillInput,
           addSkill,
           removeSkill,
@@ -2218,7 +2502,7 @@
           formatDate,
           syncKeyInput,
           activeSyncKey,
-          isCloudSyncing,
+          isCloudConnected,
           connectCloudSync,
           syncToCloudNow
         };
